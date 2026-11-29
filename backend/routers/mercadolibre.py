@@ -607,6 +607,16 @@ def _aplicar_precios_utilidad(cambios: list):
         time.sleep(0.4)
         cache_set("ml_precios_log", {"ts": time.time(), "en_curso": True, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios)}, ttl=86400)
     cache_set("ml_precios_log", {"ts": time.time(), "en_curso": False, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios), "detalle_aplicados": ok, "detalle_fallos": fallos}, ttl=86400)
+    # Historial en la base (para poder regresar los precios): una fila por publicación cambiada
+    try:
+        filas = [{"item": c["item"], "sku": c.get("sku"), "corrida": c.get("corrida"), "precio_anterior": c["precio_actual"], "precio_nuevo": c["precio_nuevo"],
+                  "utilidad_anterior": c.get("utilidad_actual"), "aplicado": True} for c in ok]
+        filas += [{"item": c["item"], "sku": c.get("sku"), "corrida": c.get("corrida"), "precio_anterior": c["precio_actual"], "precio_nuevo": c["precio_nuevo"],
+                   "utilidad_anterior": c.get("utilidad_actual"), "aplicado": False, "error": c.get("error")} for c in fallos]
+        for i in range(0, len(filas), 100):
+            supabase_post("ml_precios_historial", filas[i:i + 100])
+    except Exception as e:
+        print(f"[ml-precios] no se pudo guardar el historial: {e}")
 
 
 @router.post("/precios/utilidad")
