@@ -13,6 +13,25 @@ _BLOQUEO_SEG = 300
 
 router = APIRouter(prefix="/empleados", tags=["Empleados"])
 
+# Cuentas externas (revisor de TikTok): cada inicio de sesion exitoso avisa por correo al dueno.
+_AVISAR_LOGIN = ("revisor.tiktok@zapatillasmay.mx",)
+
+
+def _avisar_login(e: dict, request):
+    import threading
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    def _t():
+        try:
+            from email_utils import enviar_email
+            from datetime import datetime, timezone, timedelta
+            hora = datetime.now(timezone(timedelta(hours=-6))).strftime("%d/%m/%Y %H:%M")
+            enviar_email("contacto@zapatillasmay.mx", "Se conecto la cuenta de revision de TikTok",
+                         f"<p>La cuenta <b>{e.get('email')}</b> inicio sesion en el panel el {hora} (hora de Mexico).</p><p>IP: {ip}</p>"
+                         "<p>Si es el revisor de TikTok, ya esta evaluando la app.</p>", tipo="aviso_login_revisor")
+        except Exception as ex:
+            print(f"[empleados] no se pudo avisar del login: {ex}")
+    threading.Thread(target=_t, daemon=True).start()
+
 
 @router.post("/login")
 @limiter.limit("10/minute")
@@ -45,6 +64,8 @@ def login(request: Request, datos: dict):
             supabase_patch(f"empleados?id=eq.{e['id']}", {"password_hash": nuevo_hash})
 
         token = create_token({"sub": e["id"], "email": e["email"], "rol": e["rol"]})
+        if e["email"].strip().lower() in _AVISAR_LOGIN:
+            _avisar_login(e, request)
         return {
             "token": token,
             "id": e["id"],
