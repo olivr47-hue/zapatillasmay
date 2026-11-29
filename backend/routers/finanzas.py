@@ -67,6 +67,11 @@ def _neto_tiktok(precio_cobrado: float) -> float:
     return deposito(float(precio_cobrado or 0), False) if precio_cobrado and float(precio_cobrado) > 0 else 0.0
 
 
+# Retenciones de ML por venta: (2.5% + 2.5% + 8%) del precio sin IVA = 13% / 1.16 del precio de venta. Comprobado contra 2 ventas reales
+# ($649 -> $72.74 y $899 -> $100.76 de impuestos; «Total a recibir» cuadra al centavo). Son acreditables en la declaración, pero es dinero que no llega.
+_RET_ML = 0.13 / 1.16
+
+
 def _factor_ml(ids):
     """{pedido_id: factor} de los pedidos de MercadoLibre con su comisión y envío ya guardados: factor = (total - comisión - envío del vendedor) / total.
     «Tu utilidad» usa lo que ML paga (precio de lista x factor) en vez del precio de lista completo. Los que aún no tienen el dato quedan fuera."""
@@ -76,7 +81,8 @@ def _factor_ml(ids):
         for p in supabase_get(f"pedidos?id=in.({','.join(ids[k:k + 150])})&canal=eq.mercadolibre&ml_comision=not.is.null&select=id,total,ml_comision,ml_envio_vendedor") or []:
             t = float(p.get('total') or 0)
             if t > 0:
-                out[p['id']] = max(0.0, (t - float(p.get('ml_comision') or 0) - float(p.get('ml_envio_vendedor') or 0)) / t)
+                ret = t * _RET_ML   # retenciones de impuestos que ML hace en cada pago (cedular de Guanajuato 2.5% + ISR 2.5% + IVA 8%, sobre el precio sin IVA)
+                out[p['id']] = max(0.0, (t - float(p.get('ml_comision') or 0) - float(p.get('ml_envio_vendedor') or 0) - ret) / t)
     return out
 
 
