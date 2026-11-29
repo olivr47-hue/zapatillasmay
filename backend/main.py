@@ -111,7 +111,10 @@ def _coincide(lista, metodo, path):
 # Se dejan abiertas a todo el personal las rutas que usan pantallas de vendedor (recibir mercancía, órdenes, etc.).
 _SOLO_ADMIN = [(m, _re.compile(r)) for m, r in (
     ("*",   r"/analytics(/.*)?"),
-    ("*",   r"/(ml|shein|walmart|amazon|tiktok|temu)(/.*)?"),
+    ("*",   r"/(ml|shein|walmart|amazon|temu)(/.*)?"),
+    # TikTok: el personal solo ve el resumen, la lista de productos y "Subir nuevos" (lo que usa un empleado o el revisor de TikTok);
+    # todo lo demas (pedidos, finanzas, existencias, Excel, broker...) sigue siendo solo administrador.
+    ("*",   r"/tiktok(?!/(resumen|productos|producto/[^/]+|nuevos/lista|nuevos/publicar)$)(/.*)?"),
     ("*",   r"/emails(/.*)?"),                                   # buzón corporativo (contacto-web es público: se evalúa antes)
     ("*",   r"/push/(enviar|suscriptores|lista|historial|diagnostico)"),
     ("*",   r"/finanzas/(reporte|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),

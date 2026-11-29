@@ -25890,7 +25890,7 @@ async function cargarTikTok() {
       </div>
       <p style="color:#888;font-size:0.85rem;margin:2px 0 1.25rem 42px">Productos, fotos, existencias, pedidos, devoluciones y finanzas de tu tienda.</p>
       <div id="tk-tabs" style="display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid #e5e5e5;margin-bottom:1.5rem">
-        ${_TK_TABS.filter(t => window._empleadoActual?.rol === 'admin' || (t.id !== 'finanzas' && t.id !== 'excel')).map(t => `<button class="tk-tab-btn" data-tab="${t.id}" onclick="window._tkSwitchTab('${t.id}')"
+        ${_TK_TABS.filter(t => window._empleadoActual?.rol === 'admin' || ['resumen', 'productos', 'nuevos'].includes(t.id)).map(t => `<button class="tk-tab-btn" data-tab="${t.id}" onclick="window._tkSwitchTab('${t.id}')"
           style="display:flex;align-items:center;gap:7px;padding:0.7rem 1.1rem;border:none;background:transparent;cursor:pointer;font-size:0.86rem;border-bottom:2px solid transparent;color:#666;font-weight:600;font-family:inherit">${_mlIcon(t.icon, 16)}${t.label}</button>`).join('')}
       </div>
       <div id="tk-body"></div>
