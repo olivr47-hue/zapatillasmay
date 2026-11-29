@@ -3392,3 +3392,6 @@ function _aplicarRefPendiente() {
 }
   window._initPromise = inicializar()
   
+
+// build 2026-11-29: nuevo hash (el anterior quedo con un 404 en cache de Cloudflare)
+window.__zmBuild = '2026-11-29'
