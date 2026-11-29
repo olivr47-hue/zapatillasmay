@@ -201,6 +201,11 @@ def callback(code: str = None, state: str = None, error: str = None):
             r = tiktok_broker.post_firmado(cli["url_api"] + "/tiktok/instalar-token", cli["codigo"], cli["secreto"], {"token": token_data})
             if not r.get("ok"):
                 return JSONResponse(status_code=502, content={"error": "TikTok autorizo, pero no se pudo entregar el acceso a tu copia del sistema", "detalle": r.get("error")})
+            try:
+                if token_data.get("open_id"):
+                    supabase_patch(f"clientes_sistema?codigo=eq.{urllib.parse.quote(cli['codigo'], safe='')}", {"tiktok_open_id": str(token_data["open_id"])})
+            except Exception as e:
+                print(f"[tiktok] no se pudo recordar la tienda del cliente: {e}")
             destino = (cli.get("url_panel") or cli["url_api"]) + "/?tiktok_connected=1&shop=" + urllib.parse.quote(str(token_data.get("seller_name") or "TikTok Shop"))
             return RedirectResponse(url=destino, status_code=302)
         if result.get("code") == 0:
@@ -212,18 +217,30 @@ def callback(code: str = None, state: str = None, error: str = None):
             actual = _load_token() or {}
             misma = bool(actual.get("open_id")) and actual.get("open_id") == token_data.get("open_id")
             if actual.get("access_token") and not misma:
+                import tiktok_broker
+                nombre_tienda = str(token_data.get("seller_name") or token_data.get("open_id") or "")[:200]
+                # ¿Esa tienda es de un cliente que ya renta el sistema? Se reconoce por la tienda de TikTok que ya conecto antes.
+                cli = None
                 try:
-                    supabase_post("tiktok_autorizaciones_pendientes", {"vendedor": str(token_data.get("seller_name") or token_data.get("open_id") or "")[:200], "token": token_data})
-                    from routers.push import enviar_push
-                    enviar_push("TikTok: una tienda autorizo tu app", f"{token_data.get('seller_name') or 'Un vendedor'} autorizo ERP MAY. Asignala a su copia desde el panel.", url="/?modulo=conexiones", sitio="panel")
+                    if token_data.get("open_id"):
+                        filas = supabase_get(f"clientes_sistema?tiktok_open_id=eq.{urllib.parse.quote(str(token_data['open_id']), safe='')}&activo=eq.true&limit=1") or []
+                        cli = filas[0] if filas else None
                 except Exception as e:
-                    print(f"[tiktok] no se pudo guardar la autorizacion pendiente: {e}")
-                from fastapi.responses import HTMLResponse
-                return HTMLResponse("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Autorizacion recibida</title>"
-                                    "<body style='font-family:sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;text-align:center;color:#222'>"
-                                    "<h2>Autorizacion recibida</h2><p>Gracias. Tu tienda de TikTok Shop autorizo el servicio.</p>"
-                                    "<p>Para empezar a usarlo, <b>entra a tu sistema</b> y conecta TikTok desde el menu TikTok Shop. "
-                                    "Si todavia no tienes sistema, pide una demo en <a href='https://portal.zapatillasmay.mx/?demo=1'>portal.zapatillasmay.mx</a> y te lo configuramos.</p></body>")
+                    print(f"[tiktok] no se pudo buscar al cliente por su tienda: {e}")
+                if cli:
+                    r = tiktok_broker.post_firmado(cli["url_api"] + "/tiktok/instalar-token", cli["codigo"], cli["secreto"], {"token": token_data})
+                    if r.get("ok"):
+                        return RedirectResponse(url=(cli.get("url_panel") or cli["url_api"]) + "/?tiktok_connected=1&shop=" + urllib.parse.quote(nombre_tienda or "TikTok Shop"), status_code=302)
+                    print(f"[tiktok] no se pudo entregar el acceso al cliente {cli.get('codigo')}: {r.get('error')}")
+                    return JSONResponse(status_code=502, content={"error": "TikTok autorizo, pero no se pudo entregar el acceso a tu sistema. Escribenos por WhatsApp y lo resolvemos."})
+                # No es cliente: NO se guarda su acceso a TikTok (solo queda el aviso de que alguien la probo) y se le manda a conocer / rentar el sistema.
+                try:
+                    supabase_post("tiktok_autorizaciones_pendientes", {"vendedor": nombre_tienda, "token": {}})
+                    from routers.push import enviar_push
+                    enviar_push("TikTok: una tienda probo tu app", f"{nombre_tienda or 'Un vendedor'} autorizo ERP MAY pero no es cliente. Se le mando a la pagina para rentar.", url="/?modulo=conexiones", sitio="panel")
+                except Exception as e:
+                    print(f"[tiktok] no se pudo registrar el aviso de la autorizacion: {e}")
+                return RedirectResponse(url="https://zapatillasmay.mx/sistema-para-zapaterias?origen=tiktok&tienda=" + urllib.parse.quote(nombre_tienda[:80]), status_code=302)
             _save_token(token_data)
             seller = token_data.get("seller_name") or token_data.get("open_id", "TikTok Shop")
             return RedirectResponse(
