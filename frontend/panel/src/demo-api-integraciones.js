@@ -10,6 +10,7 @@ export function registrarRutasIntegraciones({ db, ruta, num, q }) {
   const stockDe = (v) => db.inventario.filter(i => i.variante_id === v.id).reduce((s, i) => s + num(i.cantidad), 0)
 
   // ═══════════════════════════ TIKTOK SHOP ═══════════════════════════
+  const tkSubidos = []   // productos creados en esta sesion de demo desde "Subir nuevos"
   const tkProds = () => prods().map((p, i) => {
     const vs = varsDe(p)
     return { id: '17294' + String(80000 + i * 137), titulo: tituloTK(p), sku_ejemplo: vs[0] ? vs[0].sku : p.sku_interno, estado: i === 3 ? 'DRAFT' : i === 7 ? 'SELLER_DEACTIVATED' : 'ACTIVATE',
@@ -24,7 +25,7 @@ export function registrarRutasIntegraciones({ db, ruta, num, q }) {
   })
   ruta('GET', /^\/tiktok\/productos$/, ({ qs }) => {
     const t = (q(qs, 'q') || '').toLowerCase(), e = q(qs, 'estado') || ''
-    const L = tkProds().filter(x => (!e || x.estado === e) && (!t || (x.titulo + x.sku_ejemplo).toLowerCase().includes(t)))
+    const L = [...tkSubidos, ...tkProds()].filter(x => (!e || x.estado === e) && (!t || (x.titulo + x.sku_ejemplo).toLowerCase().includes(t)))
     const pag = Number(q(qs, 'pagina') || 1), por = Number(q(qs, 'por_pagina') || 50)
     return { productos: L.slice((pag - 1) * por, pag * por).map(({ _p, ...r }) => r), total: L.length, por_pagina: por }
   })
@@ -64,6 +65,16 @@ export function registrarRutasIntegraciones({ db, ruta, num, q }) {
     { sku_interno: 'L-NUEVO-0201', nombre: 'Tacón Monarca para dama', categoria_tiktok: 'Calzado › Tacones', colores: 3, skus: 18, fotos: 8, stock: 54, precio_tiktok: 659, listo: true, problemas: [], estaba_eliminado: false },
     { sku_interno: 'L-NUEVO-0202', nombre: 'Sandalia Marea para dama', categoria_tiktok: 'Calzado › Sandalias', colores: 2, skus: 12, fotos: 6, stock: 31, precio_tiktok: 519, listo: true, problemas: [], estaba_eliminado: false },
     { sku_interno: 'L-NUEVO-0203', nombre: 'Bota Cascada para dama', categoria_tiktok: 'Calzado › Botas', colores: 2, skus: 12, fotos: 1, stock: 20, precio_tiktok: 889, listo: false, problemas: ['solo 1 foto'], estaba_eliminado: false }] }))
+  ruta('POST', /^\/tiktok\/nuevos\/publicar$/, async ({ qs }) => {
+    const sku = q(qs, 'sku_interno') || '', modo = q(qs, 'modo') || 'borrador'
+    const base = { L_NUEVO_0201: ['Tacón Monarca para dama', 3, 18, 8, 659], L_NUEVO_0202: ['Sandalia Marea para dama', 2, 12, 6, 519] }[sku.replace(/-/g, '_')] || [sku, 2, 12, 6, 599]
+    const titulo = q(qs, 'titulo') || base[0], precio = Number(q(qs, 'precio')) || base[4]
+    if (q(qs, 'solo_vista') === 'true') return { ok: true, fotos: base[3], skus: base[2], producto: { title: titulo, category_id: '601303' }, ejemplo_sku: { seller_sku: sku + '-NEG-25', price: { amount: String(precio) } } }
+    await new Promise(r => setTimeout(r, 2600))   // simula subir fotos y crear el producto
+    const id = '17295' + String(10000 + tkSubidos.length * 211 + 4321)
+    tkSubidos.unshift({ id, titulo, sku_ejemplo: sku + '-NEG-25', estado: modo === 'publicar' ? 'PENDING' : 'DRAFT', skus: base[2], stock: base[2] * 3, precio_min: precio, precio_max: precio, actualizado: ep(0, 0), _p: {} })
+    return { ok: true, product_id: id, skus: base[2], fotos_subidas: base[3], modo }
+  })
   ruta('GET', /^\/tiktok\/fotos-pendientes$/, () => ({ activos_revisados: 14, con_una_sola_foto: 0, ya_actualizados: 14, pendientes: 0, productos: [], sin_modelo_erp: 0 }))
   ruta('GET', /^\/tiktok\/fotos\/progreso$/, () => ({ en_curso: false }))
   ruta('GET', /^\/tiktok\/variantes-faltantes$/, () => ({ activos_revisados: 14, con_variantes_faltantes: 0, productos: [], variantes_en_total: 0, sin_modelo_erp: 0 }))
