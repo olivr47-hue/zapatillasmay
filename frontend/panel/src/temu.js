@@ -14,7 +14,7 @@ const tabla = (cols, filas, vacio) => filas.length ? `<div style="overflow-x:aut
 const td = (h, der = false, ex = '') => `<td style="padding:0.45rem 0.6rem;font-size:0.82rem;border-top:1px solid var(--border);${der ? 'text-align:right;' : ''}${ex}">${h}</td>`
 const btn = (t, oc, pri = false, id = '') => `<button ${id ? `id="${id}"` : ''} onclick="${oc}" style="padding:0.55rem 1rem;border:1px solid ${pri ? COLOR : '#ddd'};background:${pri ? COLOR : '#fff'};color:${pri ? '#fff' : '#333'};border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;font-size:0.84rem">${t}</button>`
 const aviso = (t, tipo = 'info') => { const [c, bg] = tipo === 'error' ? ['#991b1b', '#fef2f2'] : tipo === 'ok' ? ['#166534', '#f0fdf4'] : ['#92400e', '#fffbeb']; return `<div style="padding:0.8rem 1rem;border-radius:10px;background:${bg};color:${c};font-size:0.84rem;margin-bottom:1rem">${t}</div>` }
-const TABS = [{ id: 'resumen', t: 'Resumen' }, { id: 'productos', t: 'Productos' }, { id: 'pedidos', t: 'Pedidos' }, { id: 'existencias', t: 'Existencias' }, { id: 'conexion', t: 'Conexión' }]
+const TABS = [{ id: 'resumen', t: 'Resumen' }, { id: 'productos', t: 'Productos' }, { id: 'subir', t: 'Subir productos' }, { id: 'pedidos', t: 'Pedidos' }, { id: 'existencias', t: 'Existencias' }, { id: 'conexion', t: 'Conexión' }]
 const fecha = (v) => { try { return v ? new Date(v).toLocaleDateString('es-MX') : '—' } catch (e) { return '—' } }
 
 async function llamar(ruta, metodo = 'GET', cuerpo) {
@@ -96,6 +96,40 @@ window._tmEnviar = async (pedidoId) => {
   } catch (e) { alert('No se pudo confirmar el envío en Temu: ' + (e.message || e)) }
 }
 
+
+// ── Subir productos nuevos a Temu ──
+window._tmSel = window._tmSel || new Set()
+window._tmSubirChk = (sku, on) => { if (on) { if (window._tmSel.size >= 25) { alert('Máximo 25 modelos por vez.'); window._tmSubir && window._tmTab('subir'); return } window._tmSel.add(sku) } else window._tmSel.delete(sku); const c = document.getElementById('tm-sel-n'); if (c) c.textContent = window._tmSel.size }
+window._tmSubirListos = () => { window._tmSel.clear(); (window._tmModelos || []).filter(m => m.listo).slice(0, 25).forEach(m => window._tmSel.add(m.sku_interno)); window._tmTab('subir') }
+window._tmSubirLimpiar = () => { window._tmSel.clear(); window._tmTab('subir') }
+window._tmSubirEjecutar = async (confirmar) => {
+  const skus = [...window._tmSel]; const out = document.getElementById('tm-subir-res'); if (!out) return
+  if (!skus.length) { out.innerHTML = aviso('Marca al menos un modelo.'); return }
+  if (confirmar && !confirm(`¿Subir ${skus.length} modelo(s) a Temu? Temu los revisará y, si cumplen, los publicará.`)) return
+  out.innerHTML = '<p style="color:#888;font-size:0.84rem">Trabajando… puede tardar un poco.</p>'
+  try {
+    const d = await llamar('/publicar', 'POST', { sku_internos: skus, confirmar })
+    const ET = { enviado: ['Enviado a Temu', '#166534', '#dcfce7'], listo: ['Listo para subir', '#1d4ed8', '#dbeafe'], ya_subido: ['Ya estaba subido', '#555', '#eee'], con_problemas: ['Con problemas', '#991b1b', '#fee2e2'], error: ['Error', '#991b1b', '#fee2e2'], no_encontrado: ['No encontrado', '#991b1b', '#fee2e2'] }
+    out.innerHTML = aviso(confirmar ? `Resultado: ${d.resultados.filter(r => r.estado === 'enviado').length} enviado(s) de ${d.resultados.length}. ${esc(d.nota || '')}` : 'Así quedaría (no se mandó nada a Temu):', confirmar && d.resultados.some(r => r.estado === 'error') ? 'error' : 'ok')
+      + tabla([{ t: 'Modelo' }, { t: 'Estado' }, { t: 'Detalle' }], d.resultados.map(r => { const [t, c, bg] = ET[r.estado] || [r.estado, '#555', '#eee']; return `<tr>${td(`<span style="font-family:monospace;font-size:0.76rem">${esc(r.sku_interno)}</span>`)}${td(badge(t, c, bg))}${td(esc([...(r.problemas || []), r.error || '', r.goods_id ? 'ID en Temu ' + r.goods_id : '', ...(r.avisos || [])].filter(Boolean).join(' · ')))}</tr>` }), '')
+    if (confirmar) window._tmSel.clear()
+  } catch (e) { out.innerHTML = aviso(esc(e.message || e), 'error') }
+}
+window._tmVerPreview = async (sku) => {
+  const out = document.getElementById('tm-subir-prev'); if (!out) return
+  out.innerHTML = '<p style="color:#888;font-size:0.84rem">Cargando…</p>'
+  try {
+    const d = await llamar(`/producto/${encodeURIComponent(sku)}/preview`)
+    const g = d.payload.goodsBasic, sk = d.payload.skuList || []
+    out.innerHTML = card(`<h3 style="margin:0 0 6px;font-size:1rem">Cómo se vería en Temu: ${esc(g.goodsName)}</h3>
+      <p style="margin:0 0 8px;font-size:0.8rem;color:#888">Categoría que se pide a Temu: <b>${esc(g.extCatName)}</b> · ${(g.goodsCarouselImage || []).length} foto(s) · ${sk.length} talla(s)/color(es) · código del modelo <code>${esc(g.externalGoodsId)}</code></p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${(g.goodsCarouselImage || []).slice(0, 6).map(u => `<img src="${esc(u)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #eee">`).join('')}</div>
+      <p style="margin:0 0 10px;font-size:0.82rem;color:#555;max-width:760px">${esc((g.goodsDesc || '').slice(0, 420))}</p>
+      ${tabla([{ t: 'SKU (código del ERP)' }, { t: 'Color' }, { t: 'Talla' }, { t: 'Existencias', der: true }, { t: 'Precio', der: true }], sk.map(s => `<tr>${td(`<span style="font-family:monospace;font-size:0.74rem">${esc(s.externalSkuId)}</span>`)}${td(esc((s.variations[0] || {}).value))}${td(esc((s.variations[1] || {}).value))}${td(s.quantity, true)}${td(mxn(s.price.basePrice.amount), true)}</tr>`), '')}
+      ${(d.problemas || []).length ? aviso('Falta: ' + esc(d.problemas.join(', ')), 'error') : ''}${(d.avisos || []).length ? aviso(esc(d.avisos.join(', '))) : ''}`)
+  } catch (e) { out.innerHTML = aviso(esc(e.message || e), 'error') }
+}
+
 window._tmTab = async (tab) => {
   window._tmTabActivo = tab
   document.querySelectorAll('#tm-tabs button').forEach(b => { const on = b.dataset.tab === tab; b.style.borderBottom = on ? `2px solid ${COLOR}` : '2px solid transparent'; b.style.color = on ? COLOR : '#666' })
@@ -126,6 +160,19 @@ window._tmTab = async (tab) => {
       if (d.motivo) { body.innerHTML = aviso(esc(d.motivo)); return }
       body.innerHTML = card(`<h3 style="margin:0 0 0.8rem;font-size:1rem">Productos en Temu (${d.productos.length})</h3>` + tabla([{ t: 'Producto' }, { t: 'Estado' }, { t: 'Tallas', der: true }, { t: 'Con SKU del ERP', der: true }, { t: 'Existencias Temu', der: true }, { t: 'Existencias ERP', der: true }, { t: 'Precio', der: true }],
         d.productos.map(p => `<tr>${td(`<div style="display:flex;gap:10px;align-items:center">${p.imagen ? `<img src="${esc(p.imagen)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px">` : ''}<div><b>${esc(p.titulo)}</b><br><span style="font-size:0.7rem;color:#aaa;font-family:monospace">${esc(p.sku)}</span></div></div>`)}${td(est(p.estado))}${td(p.skus, true)}${td(p.skus_en_erp === p.skus ? p.skus_en_erp : `<span style="color:#b45309;font-weight:700">${p.skus_en_erp ?? '—'}</span>`, true)}${td(p.stock, true)}${td(p.stock_erp ?? '—', true)}${td(mxn(p.precio), true)}</tr>`), 'Sin productos publicados en Temu.'))
+    } else if (tab === 'subir') {
+      const d = await llamar('/catalogo-sin-publicar')
+      window._tmModelos = d.modelos
+      const estado = (m) => m.publicado ? badge('Ya en Temu', '#555', '#eee') : (m.problemas || []).length ? badge('Falta: ' + m.problemas.join(', '), '#991b1b', '#fee2e2') : badge('Listo', '#166534', '#dcfce7')
+      body.innerHTML = (d.conectado ? '' : aviso('Todavía no está conectada la app: puedes revisar qué modelos están listos, pero para subirlos hay que conectar Temu (pestaña Conexión).'))
+        + card(`<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px"><div style="max-width:660px"><h3 style="margin:0 0 4px;font-size:1rem">Subir modelos nuevos a Temu</h3>
+          <p style="margin:0;font-size:0.82rem;color:#888">Se mandan los modelos activos con existencias y fotos. El código de cada talla es el del ERP, así después se relacionan solas las existencias y los pedidos. El precio en Temu es el del panel <b>+ ${mxn(d.ajuste_precio)}</b> (se cambia en Conexiones → Temu → ajuste de precio). Temu reconoce la categoría y revisa cada producto por su cuenta.</p>
+          <p style="margin:6px 0 0;font-size:0.8rem;color:#555"><b>${d.listos}</b> listos · <b>${d.publicados}</b> ya en Temu · seleccionados: <b id="tm-sel-n">${window._tmSel.size}</b> (máx. 25 por vez)</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('Marcar los listos', 'window._tmSubirListos()')}${btn('Quitar marcas', 'window._tmSubirLimpiar()')}${btn('Ver cómo quedaría', 'window._tmSubirEjecutar(false)')}${btn('Subir a Temu', 'window._tmSubirEjecutar(true)', true)}</div></div>
+          <div id="tm-subir-res" style="margin-top:1rem"></div>`)
+        + card(tabla([{ t: '' }, { t: 'Modelo' }, { t: 'Categoría en Temu' }, { t: 'Fotos', der: true }, { t: 'Tallas', der: true }, { t: 'Existencias', der: true }, { t: 'Precio en Temu', der: true }, { t: 'Estado' }, { t: '' }],
+          d.modelos.slice(0, 300).map(m => `<tr>${td(m.listo ? `<input type="checkbox" ${window._tmSel.has(m.sku_interno) ? 'checked' : ''} onchange="window._tmSubirChk('${esc(m.sku_interno)}', this.checked)">` : '')}${td(`<div style="display:flex;gap:10px;align-items:center">${m.imagen ? `<img src="${esc(m.imagen)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px">` : ''}<div><b>${esc(m.nombre)}</b><br><span style="font-size:0.7rem;color:#aaa;font-family:monospace">${esc(m.sku_interno)}</span></div></div>`)}${td(esc(m.categoria))}${td(m.fotos, true)}${td(m.tallas, true)}${td(m.stock, true)}${td(mxn(m.precio), true)}${td(estado(m))}${td(btn('Ver', `window._tmVerPreview('${esc(m.sku_interno)}')`))}</tr>`), 'No hay modelos para subir.'))
+        + '<div id="tm-subir-prev" style="margin-top:1rem"></div>'
     } else if (tab === 'pedidos') {
       const d = await llamar('/pedidos')
       body.innerHTML = card(`<h3 style="margin:0 0 0.8rem;font-size:1rem">Pedidos de Temu (últimos 30 días)</h3>` + tabla([{ t: 'Pedido' }, { t: 'Estado' }, { t: 'Artículo' }, { t: 'Total', der: true }, { t: 'Temu te paga', der: true }, { t: 'Paquetería' }, { t: 'Guía' }, { t: 'Fecha' }, { t: '' }],

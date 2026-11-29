@@ -486,6 +486,238 @@ async def temu_webhook(request: Request, background_tasks: BackgroundTasks):
     return {"errorCode": 1000000, "success": True, "errorMsg": ""}
 
 
+# ── Etapa 2: subir productos nuevos a Temu (API de alta V3: temu.local.goods.v3.add) ─────────────────────────────────────────
+# La V3 recibe lo mismo que ya tiene el ERP: nombre, descripción, fotos por URL, atributos y una lista de SKU (color + talla, precio, existencias).
+# Temu descarga las fotos, reconoce la categoría a partir de `extCatName`, completa atributos y manda el producto a revisión solo.
+# Identificadores: externalGoodsId = SKU del modelo (sku_interno) y externalSkuId = SKU de cada variante: así las existencias y los pedidos se relacionan solos.
+
+_CAT_TEMU = {
+    "tacon": "Women's Shoes / Pumps & Heels", "tacones": "Women's Shoes / Pumps & Heels",
+    "sandalia": "Women's Shoes / Sandals", "sandalias": "Women's Shoes / Sandals",
+    "bota": "Women's Shoes / Boots", "botas": "Women's Shoes / Boots",
+    "botin": "Women's Shoes / Ankle Boots", "botines": "Women's Shoes / Ankle Boots",
+    "flat": "Women's Shoes / Flats", "flats": "Women's Shoes / Flats",
+    "plataforma": "Women's Shoes / Platform Shoes", "plataformas": "Women's Shoes / Platform Shoes",
+    "tenis": "Women's Shoes / Sneakers", "nina": "Girls' Shoes",
+}
+_LOTE_MAX_PUBLICAR = 25
+
+
+def _sin_acentos(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def _foto_temu(url: str, lado: int = 1500) -> str:
+    """Foto cuadrada en JPG (Temu la descarga desde la URL): se recorta/ajusta en Cloudinary."""
+    marcador = "/image/upload/"
+    if not url or marcador not in url:
+        return url or ""
+    return url.replace(marcador, f"{marcador}c_fill,g_auto,w_{lado},h_{lado},f_jpg,q_auto/", 1)
+
+
+def _ajuste_precio() -> float:
+    try:
+        return float(_cfg("TEMU_AJUSTE_PRECIO", "150") or 150)
+    except ValueError:
+        return 150.0
+
+
+def _caja_cm() -> tuple:
+    try:
+        a, b, c = [float(x) for x in _cfg("TEMU_CAJA_CM", "33x22x12").lower().replace(",", "x").split("x")[:3]]
+        return a, b, c
+    except Exception:
+        return 33.0, 22.0, 12.0
+
+
+def _modelos_para_temu(solo_sku: str = None) -> list:
+    """Modelos activos con sus variantes, fotos y existencias (cache de 10 min)."""
+    clave = "temu_modelos"
+    modelos = cache_get(clave)
+    if modelos is None:
+        productos = supabase_get_all(
+            "productos?activo=eq.true&categoria=neq.accesorios"
+            "&select=id,sku_interno,nombre,categoria,precio_menudeo,descripcion,material,imagen_principal,temporada,material_suela,tipo_tacon,altura_tacon,peso_gramos&order=id")
+        productos = [p for p in productos if p.get("sku_interno") and not _sin_acentos(p.get("nombre")).startswith("oferta") and not _sin_acentos(p.get("sku_interno")).startswith("oferta")]
+        ids = [p["id"] for p in productos]
+        variantes, inv = [], {}
+        for i in range(0, len(ids), 80):
+            variantes += supabase_get_all(f"variantes?producto_id=in.({','.join(ids[i:i + 80])})&activa=eq.true&select=id,producto_id,sku,color,talla,foto_url,imagenes&order=id")
+        for r in supabase_get_all("inventario?select=variante_id,cantidad&order=variante_id"):
+            inv[r["variante_id"]] = inv.get(r["variante_id"], 0) + (r.get("cantidad") or 0)
+        por_prod = {}
+        for v in variantes:
+            v["stock"] = inv.get(v["id"], 0)
+            por_prod.setdefault(v["producto_id"], []).append(v)
+        modelos = [{"producto": p, "variantes": por_prod.get(p["id"], [])} for p in productos]
+        cache_set(clave, modelos, ttl=600)
+    if solo_sku:
+        return [m for m in modelos if m["producto"]["sku_interno"] == solo_sku]
+    return modelos
+
+
+def _fotos_de(m: dict) -> list:
+    p = m["producto"]
+    fotos = []
+    for u in [p.get("imagen_principal")] + [x for v in m["variantes"] for x in (list(v.get("imagenes") or []) + [v.get("foto_url")])]:
+        if u and u not in fotos:
+            fotos.append(u)
+    return fotos
+
+
+def _armar_temu(m: dict) -> dict:
+    """Producto del ERP → {payload para temu.local.goods.v3.add, problemas, avisos, resumen}."""
+    p = m["producto"]
+    problemas, avisos = [], []
+    fotos = _fotos_de(m)
+    vs = [v for v in m["variantes"] if v.get("sku") and (v.get("stock") or 0) > 0]
+    precio = round(float(p.get("precio_menudeo") or 0) + _ajuste_precio())
+    if not fotos:
+        problemas.append("Sin fotos")
+    elif len(fotos) < 3:
+        avisos.append("Menos de 3 fotos")
+    if not vs:
+        problemas.append("Sin existencias")
+    if float(p.get("precio_menudeo") or 0) <= 0:
+        problemas.append("Sin precio")
+    if len(vs) > 500:
+        problemas.append("Más de 500 tallas")
+    titulo = " ".join(str(p.get("nombre") or "").split())
+    if len(titulo) < 8:
+        problemas.append("Nombre muy corto")
+    largo, ancho, alto = _caja_cm()
+    peso = int(p.get("peso_gramos") or 0) or 700
+    cat = _CAT_TEMU.get(_sin_acentos(p.get("categoria")), "Women's Shoes")
+    desc = " ".join(x for x in [str(p.get("descripcion") or "").strip(),
+                                f"Material: {p['material']}." if p.get("material") else "", f"Suela: {p['material_suela']}." if p.get("material_suela") else "",
+                                f"Altura del tacón: {p['altura_tacon']} cm." if p.get("altura_tacon") else "", "Calzado de dama hecho en León, Guanajuato, México. Tallas mexicanas."] if x)
+    attrs = [{"name": "Country/Region of Origin", "value": ["Mexico"]}]
+    if p.get("material"):
+        attrs.append({"name": "Material", "value": [str(p["material"])[:120]]})
+    if p.get("altura_tacon"):
+        attrs.append({"name": "Heel Height", "value": [f"{p['altura_tacon']} cm"]})
+    marca = _cfg("TEMU_MARCA")
+    if marca:
+        attrs.append({"name": "Brand", "value": [marca]})   # debe ser igual a la marca registrada en Seller Center
+    skus = []
+    for v in sorted(vs, key=lambda x: (str(x.get("color") or ""), str(x.get("talla") or ""))):
+        propias = [u for u in (list(v.get("imagenes") or []) + [v.get("foto_url")]) if u] or fotos[:3]
+        skus.append({
+            "externalSkuId": str(v["sku"])[:128],
+            "images": [_foto_temu(u) for u in propias[:10]],
+            "price": {"basePrice": {"amount": str(precio), "currency": "MXN"}},
+            "quantity": int(v.get("stock") or 0),
+            "packageInfo": {"weight": str(peso), "length": str(int(largo)), "width": str(int(ancho)), "height": str(int(alto))},
+            "variations": [{"name": "Color", "value": str(v.get("color") or "Único")[:128]}, {"name": "Size", "value": f"{str(v.get('talla') or '').replace('_', '.')} MX"}],
+        })
+    payload = {
+        "goodsBasic": {"externalGoodsId": str(p["sku_interno"])[:128], "goodsName": titulo[:500], "extCatName": cat, "goodsDesc": desc[:10000],
+                       "goodsCarouselImage": [_foto_temu(u) for u in fotos[:10]], "detailImage": [_foto_temu(u) for u in fotos[:50]], "productType": 1},
+        "attributes": attrs,
+        "skuList": skus,
+    }
+    return {"payload": payload, "problemas": problemas, "avisos": avisos,
+            "resumen": {"sku_interno": p["sku_interno"], "nombre": titulo, "categoria": cat, "fotos": len(fotos), "tallas": len(skus), "stock": sum(s["quantity"] for s in skus), "precio": precio}}
+
+
+def _ya_en_temu() -> dict:
+    """{sku_interno: goods_id} de lo que ya se subió desde el panel."""
+    try:
+        return {r["sku_interno"]: r.get("goods_id") for r in (supabase_get_all("temu_publicaciones?select=sku_interno,goods_id,estado&order=sku_interno") or []) if r.get("goods_id")}
+    except Exception:
+        return {}
+
+
+@router.get("/catalogo-sin-publicar")
+def temu_catalogo_sin_publicar(_admin=Depends(require_admin)):
+    """Modelos del ERP que se pueden subir a Temu (con lo que falta a cada uno) y los que ya se subieron."""
+    ya = _ya_en_temu()
+    en_temu = set()
+    if configurado():
+        try:
+            g = cache_get("temu_goods")
+            if g is None:
+                g = _listar_goods(40)
+                cache_set("temu_goods", g, ttl=300)
+            en_temu = {str(x.get("outGoodsSn") or "") for x in g}
+        except HTTPException:
+            pass
+    filas = []
+    for m in _modelos_para_temu():
+        a = _armar_temu(m)
+        sku = m["producto"]["sku_interno"]
+        publicado = sku in ya or sku in en_temu
+        filas.append({**a["resumen"], "imagen": _foto_temu((_fotos_de(m) or [""])[0], 300), "problemas": a["problemas"], "avisos": a["avisos"],
+                      "listo": not a["problemas"] and not publicado, "publicado": publicado, "goods_id": ya.get(sku)})
+    filas.sort(key=lambda f: (f["publicado"], bool(f["problemas"]), f["nombre"]))
+    return {"modelos": filas, "ajuste_precio": _ajuste_precio(), "conectado": configurado(),
+            "listos": sum(1 for f in filas if f["listo"]), "publicados": sum(1 for f in filas if f["publicado"])}
+
+
+@router.get("/producto/{sku_interno}/preview")
+def temu_preview(sku_interno: str, _admin=Depends(require_admin)):
+    """Lo que se mandaría a Temu para ese modelo (no manda nada)."""
+    ms = _modelos_para_temu(sku_interno)
+    if not ms:
+        raise HTTPException(status_code=404, detail="Modelo no encontrado o no publicable")
+    return _armar_temu(ms[0])
+
+
+@router.post("/publicar")
+def temu_publicar(datos: dict, _admin=Depends(require_admin)):
+    """Sube modelos a Temu. Body: {"sku_internos": [...], "confirmar": true}. Sin confirmar solo revisa (no manda nada).
+    Máximo 25 por vez. Un modelo ya subido no se repite (externalGoodsId es único por tienda)."""
+    skus = [str(x).strip() for x in (datos.get("sku_internos") or []) if str(x).strip()]
+    if not skus:
+        raise HTTPException(status_code=400, detail="Elige al menos un modelo")
+    if len(skus) > _LOTE_MAX_PUBLICAR:
+        raise HTTPException(status_code=400, detail=f"Máximo {_LOTE_MAX_PUBLICAR} modelos por vez")
+    confirmar = bool(datos.get("confirmar"))
+    if confirmar and not configurado():
+        raise HTTPException(status_code=503, detail="Temu no está configurado (Conexiones)")
+    ya = _ya_en_temu()
+    resultados = []
+    for sku in skus:
+        if sku in ya:
+            resultados.append({"sku_interno": sku, "estado": "ya_subido", "goods_id": ya[sku]})
+            continue
+        ms = _modelos_para_temu(sku)
+        if not ms:
+            resultados.append({"sku_interno": sku, "estado": "no_encontrado"})
+            continue
+        a = _armar_temu(ms[0])
+        if a["problemas"]:
+            resultados.append({"sku_interno": sku, "estado": "con_problemas", "problemas": a["problemas"]})
+            continue
+        if not confirmar:
+            resultados.append({"sku_interno": sku, "estado": "listo", "avisos": a["avisos"], "resumen": a["resumen"]})
+            continue
+        try:
+            r = temu_call("temu.local.goods.v3.add", a["payload"], timeout=60)
+            gid = r.get("goodsId")
+            try:
+                supabase_post("temu_publicaciones", {"sku_interno": sku, "goods_id": gid, "estado": "enviado", "resumen": a["resumen"]})
+            except Exception:
+                supabase_patch(f"temu_publicaciones?sku_interno=eq.{urllib.parse.quote(sku)}", {"goods_id": gid, "estado": "enviado", "error": None, "resumen": a["resumen"]})
+            resultados.append({"sku_interno": sku, "estado": "enviado", "goods_id": gid})
+        except HTTPException as e:
+            msg = str(e.detail)[:300]
+            try:
+                supabase_post("temu_publicaciones", {"sku_interno": sku, "estado": "error", "error": msg, "resumen": a["resumen"]})
+            except Exception:
+                try:
+                    supabase_patch(f"temu_publicaciones?sku_interno=eq.{urllib.parse.quote(sku)}", {"estado": "error", "error": msg})
+                except Exception:
+                    pass
+            resultados.append({"sku_interno": sku, "estado": "error", "error": msg})
+            if "3000001" in msg or "3000031" in msg or "3000034" in msg or msg[:12].find("5000") >= 0:
+                break   # firma, token o permiso: no tiene caso seguir con los demás
+    cache_set("temu_goods", None, ttl=1)
+    return {"confirmado": confirmar, "resultados": resultados,
+            "nota": "Temu revisa cada producto solo; consulta su estado en la pestaña Productos unos 10 minutos después."}
+
+
 # ── Envío: guía de paquetería a Temu ────────────────────────────────────────────────────────────
 
 @router.get("/paqueterias")
