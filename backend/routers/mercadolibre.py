@@ -455,7 +455,7 @@ def _get_items_with_sku(all_ids: list) -> list:
     Publicaciones con variaciones (un solo item_id con varios colores/tallas) generan
     un line-item por variación, ya que el SELLER_SKU vive en la variación, no en el item."""
     items = []
-    _ATTR = "id,title,status,sub_status,available_quantity,attributes,variations"
+    _ATTR = "id,title,status,sub_status,available_quantity,price,attributes,variations"
     for i in range(0, len(all_ids), 20):
         ids_lote = all_ids[i:i+20]
         batch = ",".join(ids_lote)
@@ -520,6 +520,7 @@ def _get_items_with_sku(all_ids: list) -> list:
                         "sub_status":   b.get("sub_status") or [],
                         "qty":          v.get("available_quantity", 0) or 0,
                         "seller_sku":   sku,
+                        "price":        b.get("price"),
                     })
             else:
                 sku = ""
@@ -535,8 +536,94 @@ def _get_items_with_sku(all_ids: list) -> list:
                     "sub_status":   b.get("sub_status") or [],
                     "qty":          b.get("available_quantity", 0),
                     "seller_sku":   sku,
+                    "price":        b.get("price"),
                 })
     return items
+
+
+# ─── Precios: que cada par deje una utilidad fija sobre la corrida ──────────────
+# Utilidad por par = precio - comisión de ML (15%) - retenciones (13%/1.16 del precio) - envío que paga el vendedor - corrida.
+_ML_COMISION = 0.15
+_ML_RETENCION = 0.13 / 1.16
+_ML_ENVIO_EST = 90.0   # envío medio que paga el vendedor por par (en las ventas reales va de $75 a $103)
+
+
+def _precio_ml_para_utilidad(corrida: float, objetivo: float) -> int:
+    """Menor precio terminado en 9 con el que el par deja `objetivo` pesos sobre la corrida."""
+    k = 1 - _ML_COMISION - _ML_RETENCION
+    exacto = (corrida + _ML_ENVIO_EST + objetivo) / k
+    n = -(-int(exacto * 100 - 900) // 1000)   # techo((exacto-9)/10) sin flotantes raros
+    return max(n, 0) * 10 + 9
+
+
+def _plan_precios_utilidad(objetivo: float, solo_subir: bool) -> dict:
+    items = _get_items_with_sku(_get_all_item_ids())
+    prods = supabase_get_all("productos?select=id,sku_interno,nombre,precio_menudeo,precio_corrida")
+    por_sku = {(p.get("sku_interno") or "").upper(): p for p in prods if p.get("sku_interno")}
+    por_item = {}
+    for it in items:
+        if it.get("status") not in ("active", "paused"):
+            continue
+        g = por_item.setdefault(it["item_id"], {"item_id": it["item_id"], "title": it.get("title", ""), "price": it.get("price"), "skus": set(), "variaciones": False})
+        if it.get("variation_id"):
+            g["variaciones"] = True
+        sku = _norm_sku(it.get("seller_sku") or "")
+        if sku:
+            g["skus"].add("-".join(sku.split("-")[:3]))
+    cambios, sin_cambio, sin_match = [], 0, []
+    for g in por_item.values():
+        precio = float(g["price"] or 0)
+        skus = [x for x in g["skus"] if x in por_sku]
+        if not skus or precio <= 0:
+            sin_match.append({"item": g["item_id"], "title": g["title"][:50], "skus": sorted(g["skus"])})
+            continue
+        # Si una publicación agrupa varios modelos (raro), se cuida el de corrida más cara
+        corrida = max((float(por_sku[x].get("precio_corrida") or 0) or max(float(por_sku[x].get("precio_menudeo") or 0) - 100, 0)) for x in skus)
+        nuevo = _precio_ml_para_utilidad(corrida, objetivo)
+        actual_util = round(precio * (1 - _ML_COMISION - _ML_RETENCION) - _ML_ENVIO_EST - corrida)
+        if solo_subir and nuevo <= precio:
+            sin_cambio += 1
+            continue
+        if nuevo == precio:
+            sin_cambio += 1
+            continue
+        cambios.append({"item": g["item_id"], "title": g["title"][:60], "sku": skus[0], "corrida": round(corrida), "precio_actual": precio, "precio_nuevo": nuevo,
+                        "utilidad_actual": actual_util, "variaciones": g["variaciones"]})
+    cambios.sort(key=lambda c: c["utilidad_actual"])
+    return {"objetivo": objetivo, "publicaciones": len(por_item), "sin_cambio": sin_cambio, "sin_match": sin_match[:30], "n_sin_match": len(sin_match), "cambios": cambios}
+
+
+def _aplicar_precios_utilidad(cambios: list):
+    ok, fallos = [], []
+    for c in cambios:
+        try:
+            r = ml_put(f"/items/{c['item']}", {"price": c["precio_nuevo"]})
+            if r and "error" in r:
+                fallos.append({**c, "error": str(r)[:200]})
+            else:
+                ok.append(c)
+        except Exception as e:
+            fallos.append({**c, "error": str(getattr(e, "detail", e))[:200]})
+        time.sleep(0.4)
+        cache_set("ml_precios_log", {"ts": time.time(), "en_curso": True, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios)}, ttl=86400)
+    cache_set("ml_precios_log", {"ts": time.time(), "en_curso": False, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios), "detalle_aplicados": ok, "detalle_fallos": fallos}, ttl=86400)
+
+
+@router.post("/precios/utilidad")
+def precios_utilidad(background_tasks: BackgroundTasks, objetivo: float = 100, aplicar: bool = False, solo_subir: bool = True, _admin=Depends(require_admin)):
+    """Calcula (y con aplicar=true cambia en ML) el precio de cada publicación para que cada par deje `objetivo` pesos sobre la corrida.
+    Con solo_subir (por defecto) únicamente sube las que dejan menos; las que ya dejan más no se tocan. Sin aplicar solo muestra el plan."""
+    plan = _plan_precios_utilidad(objetivo, solo_subir)
+    if aplicar and plan["cambios"]:
+        cache_set("ml_precios_log", {"ts": time.time(), "en_curso": True, "aplicados": 0, "fallos": 0, "de": len(plan["cambios"])}, ttl=86400)
+        background_tasks.add_task(_aplicar_precios_utilidad, plan["cambios"])
+        plan["aplicando"] = True
+    return plan
+
+
+@router.get("/precios/log")
+def precios_log(_admin=Depends(require_admin)):
+    return cache_get("ml_precios_log") or {"message": "Sin cambios de precio recientes"}
 
 
 @router.get("/item/{item_id}")
