@@ -593,30 +593,39 @@ def _plan_precios_utilidad(objetivo: float, solo_subir: bool) -> dict:
     return {"objetivo": objetivo, "publicaciones": len(por_item), "sin_cambio": sin_cambio, "sin_match": sin_match[:30], "n_sin_match": len(sin_match), "cambios": cambios}
 
 
-def _aplicar_precios_utilidad(cambios: list):
-    ok, fallos = [], []
-    for c in cambios:
-        try:
-            r = ml_put(f"/items/{c['item']}", {"price": c["precio_nuevo"]})
-            if r and "error" in r:
-                fallos.append({**c, "error": str(r)[:200]})
-            else:
-                ok.append(c)
-        except Exception as e:
-            fallos.append({**c, "error": str(getattr(e, "detail", e))[:200]})
-        time.sleep(0.4)
-        cache_set("ml_precios_log", {"ts": time.time(), "en_curso": True, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios)}, ttl=86400)
-    cache_set("ml_precios_log", {"ts": time.time(), "en_curso": False, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios), "detalle_aplicados": ok, "detalle_fallos": fallos}, ttl=86400)
-    # Historial en la base (para poder regresar los precios): una fila por publicación cambiada
+def _guardar_historial_precios(filas: list):
     try:
-        filas = [{"item": c["item"], "sku": c.get("sku"), "corrida": c.get("corrida"), "precio_anterior": c["precio_actual"], "precio_nuevo": c["precio_nuevo"],
-                  "utilidad_anterior": c.get("utilidad_actual"), "aplicado": True} for c in ok]
-        filas += [{"item": c["item"], "sku": c.get("sku"), "corrida": c.get("corrida"), "precio_anterior": c["precio_actual"], "precio_nuevo": c["precio_nuevo"],
-                   "utilidad_anterior": c.get("utilidad_actual"), "aplicado": False, "error": c.get("error")} for c in fallos]
         for i in range(0, len(filas), 100):
             supabase_post("ml_precios_historial", filas[i:i + 100])
     except Exception as e:
         print(f"[ml-precios] no se pudo guardar el historial: {e}")
+
+
+def _aplicar_precios_utilidad(cambios: list):
+    """Cambia los precios en ML uno por uno. El historial se guarda cada 25 cambios (si el servidor se reinicia a medias no se pierde)."""
+    ok, fallos, pendientes = [], [], []
+    for c in cambios:
+        fila = {"item": c["item"], "sku": c.get("sku"), "corrida": c.get("corrida"), "precio_anterior": c["precio_actual"], "precio_nuevo": c["precio_nuevo"],
+                "utilidad_anterior": c.get("utilidad_actual")}
+        try:
+            r = ml_put(f"/items/{c['item']}", {"price": c["precio_nuevo"]})
+            if r and "error" in r:
+                fallos.append({**c, "error": str(r)[:200]})
+                pendientes.append({**fila, "aplicado": False, "error": str(r)[:200]})
+            else:
+                ok.append(c)
+                pendientes.append({**fila, "aplicado": True})
+        except Exception as e:
+            err = str(getattr(e, "detail", e))[:200]
+            fallos.append({**c, "error": err})
+            pendientes.append({**fila, "aplicado": False, "error": err})
+        if len(pendientes) >= 25:
+            _guardar_historial_precios(pendientes)
+            pendientes = []
+        time.sleep(0.4)
+        cache_set("ml_precios_log", {"ts": time.time(), "en_curso": True, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios)}, ttl=86400)
+    _guardar_historial_precios(pendientes)
+    cache_set("ml_precios_log", {"ts": time.time(), "en_curso": False, "aplicados": len(ok), "fallos": len(fallos), "de": len(cambios), "detalle_fallos": fallos[:60]}, ttl=86400)
 
 
 @router.post("/precios/utilidad")
