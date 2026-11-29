@@ -16288,8 +16288,9 @@ window._cobrarPOSInterno = async () => {
     pedidoId = Array.isArray(pedidoData) ? pedidoData[0]?.id : pedidoData?.id
     if (!pedidoId) throw new Error('No se obtuvo ID del pedido')
 
-    // 2. Agregar items
-    for (const item of window._posCarrito) {
+    // 2. Agregar items. Todos a la vez (antes uno por uno: con varios pares la venta tardaba segundos). Cada alta recalcula el total del
+    // pedido en el servidor y, al llegar juntas, una podía pisar a otra: por eso, al terminar, el total se fija UNA vez con el del carrito.
+    const _altas = await Promise.allSettled(window._posCarrito.map(async (item) => {
       const resItem = await fetch(API + '/pedidos/' + pedidoId + '/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -16305,6 +16306,17 @@ window._cobrarPOSInterno = async () => {
         const errItem = await resItem.json().catch(() => ({}))
         throw new Error('Error en item ' + item.nombre + ': ' + JSON.stringify(errItem))
       }
+    }))
+    const _falloAlta = _altas.find(r => r.status === 'rejected')
+    if (_falloAlta) throw (_falloAlta.reason instanceof Error ? _falloAlta.reason : new Error(String(_falloAlta.reason)))
+    {
+      const totalFijo = Math.round(total * 100) / 100
+      const resTot = await fetch(API + '/pedidos/' + pedidoId, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ total: totalFijo, subtotal: totalFijo })
+      })
+      if (!resTot.ok) throw new Error('No se pudo fijar el total del pedido')
     }
 
     // 2.5. Si es pago con tarjeta y hay una terminal configurada, mandarle
