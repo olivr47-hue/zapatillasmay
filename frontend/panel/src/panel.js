@@ -16171,7 +16171,30 @@ function _actualizarResumenPagosPOS() {
   })
 }
 
+// Pantalla de «Procesando venta…»: al tocar Cobrar en el celular el cajón se cierra y no se veía nada mientras se guardaba la venta,
+// así que se tocaba otra vez. Esta capa tapa todo (no deja volver a tocar) hasta que termina.
+window._posOverlayCobro = (mostrar, texto) => {
+  let ov = document.getElementById('pos-overlay-cobro')
+  if (!mostrar) { if (ov) ov.remove(); return }
+  if (!ov) {
+    ov = document.createElement('div')
+    ov.id = 'pos-overlay-cobro'
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2500;background:rgba(15,23,42,0.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font-family:inherit;text-align:center;padding:24px;touch-action:none'
+    ov.innerHTML = '<div style="width:46px;height:46px;border:5px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:posGiro 0.8s linear infinite"></div><p id="pos-overlay-cobro-txt" style="font-size:1.15rem;font-weight:700;margin:0"></p><p style="font-size:0.85rem;opacity:0.85;margin:0">No vuelvas a tocar Cobrar: ya se está registrando.</p><style>@keyframes posGiro{to{transform:rotate(360deg)}}</style>'
+    document.body.appendChild(ov)
+  }
+  const t = document.getElementById('pos-overlay-cobro-txt'); if (t) t.textContent = texto || 'Procesando la venta…'
+}
+
 window.cobrarPOS = async () => {
+  if (window._cobrando) { if (typeof mostrarToastPanel === 'function') mostrarToastPanel('Ya se está procesando el cobro, espera un momento…'); return }
+  if (!window._posCarrito || window._posCarrito.length === 0) { alert('El carrito esta vacio'); return }
+  window._posOverlayCobro(true)
+  try { await window._cobrarPOSInterno() }
+  finally { window._posOverlayCobro(false) }
+}
+
+window._cobrarPOSInterno = async () => {
   if (window._posCarrito.length === 0) { alert('El carrito esta vacio'); return }
 
   // Guard global — bloquea cualquier doble click sin importar desde qué botón
