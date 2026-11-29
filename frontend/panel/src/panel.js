@@ -46,10 +46,6 @@ const API = '/api'
 const API_DIRECTO = 'https://zapatillasmay-production.up.railway.app'
 
 const TALLAS = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
-// Ropa / boutiques: tallas de letra y numéricas de vestir. Se eligen con el selector «Calzado / Ropa» al dar de alta un producto.
-const TALLAS_ROPA = ['XCH','CH','M','G','XG','XXG','3XG','28','30','32','34','36','38','40','42','44','Unica']
-// Orden único para ordenar tallas en todo el panel (primero las de calzado, como siempre; después las de ropa)
-const TALLAS_ORDEN_GLOBAL = [...TALLAS, ...TALLAS_ROPA.filter(t => !TALLAS.includes(t))]
 
 // "Nuevo" se calcula por fecha real de alta (últimos 30 días), no por la
 // bandera manual `nuevo` -- no se apagaba sola con el tiempo ni se llenaba
@@ -856,7 +852,7 @@ async function cargarOrdenes(containerId, sucursalIdForzada) {
       if (p.variantes && p.variantes.length) {
         // Agrupado por color (para no mezclar colores en la tabla) y dentro
         // de cada color, por talla en orden natural (22, 22.5, 23...).
-        const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+        const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
         p.variantes.sort((a, b) =>
           (a.color || '').localeCompare(b.color || '') ||
           (TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
@@ -7442,7 +7438,7 @@ async function cargarInventario() {
       </select>
       <select class="form-input" id="inv-talla" style="min-width:100px" onchange="renderInventario()">
         <option value="">Todas las tallas</option>
-        ${TALLAS_ORDEN_GLOBAL.map(t => `<option value="${t}">${t}</option>`).join('')}
+        ${TALLAS.map(t => `<option value="${t}">${t}</option>`).join('')}
       </select>
       <select class="form-input" id="inv-estado" style="min-width:130px" onchange="renderInventario()">
         <option value="">Todos los estados</option>
@@ -7480,7 +7476,7 @@ window.renderInventario = () => {
   const categoriaFiltro = document.getElementById('inv-categoria') ? document.getElementById('inv-categoria').value : ''
   const tallaFiltro = document.getElementById('inv-talla') ? document.getElementById('inv-talla').value : ''
   const estadoFiltro = document.getElementById('inv-estado') ? document.getElementById('inv-estado').value : ''
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   const productosFiltrados = productos.filter(p => {
     if (!p.activo) return false
@@ -7602,7 +7598,7 @@ window.abrirMoverUbic = (productoId, colorEnc, sucursalId) => {
   const color = decodeURIComponent(colorEnc)
   const { productos, variantes } = window._invData
   const prod = productos.find(p => p.id === productoId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const vs = variantes.filter(v => v.producto_id === productoId && v.color === color && v.activa !== false)
     .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
   window._mvu = { productoId, color, sucursalId, desde: 'amarres', vs, mover: {} }
@@ -7729,7 +7725,7 @@ window.abrirAcomodo = async () => {
 async function pintarAcomodo() {
   const cuerpo = document.getElementById('acom-cuerpo'); if (!cuerpo || !window._invData) return
   const { sucursales, productos, variantes, inventario } = window._invData
-  const ORDEN = TALLAS_ORDEN_GLOBAL
+  const ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
   let alertas = []
   try { const r = await fetch(API + '/inventario/alertas-ubicacion'); if (r.ok) alertas = await r.json() } catch (e) { /* sin alertas: se muestra el resto */ }
   const vMap = new Map(variantes.map(v => [v.id, v])), pMap = new Map(productos.map(p => [p.id, p]))
@@ -8618,7 +8614,7 @@ window.buscarVariante = (texto, prefijo) => {
   // En pedidos/link de pago: agrupar por producto + color y mostrar chips de talla
   // tocables (agregar varias tallas de un mismo modelo de un toque, estilo POS)
   if (modoCarrito) {
-    const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+    const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
     const grupos = {}
     todasFiltradas.forEach(v => {
       const key = (v.producto_id || '') + '|' + (v.color || '')
@@ -8792,7 +8788,7 @@ window.buscarProductoRecibir = (texto) => {
     return
   }
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
   const _stRes = resultadosDiv.scrollTop
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = variantes.filter(v => v.producto_id === p.id)
@@ -9140,7 +9136,7 @@ window.buscarProductoNC = (texto) => {
     return
   }
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
   const _stRes = resultadosDiv.scrollTop
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = variantes.filter(v => v.producto_id === p.id)
@@ -9860,21 +9856,15 @@ window.mostrarFormProducto = (datos) => {
       </div>
 
       <div style="border-top:1px solid #eee;padding-top:1rem;margin-bottom:1rem">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:1rem">
-          <p style="font-weight:600;margin:0;color:#333">Tallas disponibles</p>
-          <div id="tipo-tallas-sel" style="display:flex;border:1px solid #ddd;border-radius:8px;overflow:hidden">
-            ${['calzado','ropa'].map(m => { const ropaActiva = (d.tallas_disponibles || []).some(t => TALLAS_ROPA.includes(String(t)) && !TALLAS.includes(String(t))); const modo = ropaActiva ? 'ropa' : ((() => { try { return localStorage.getItem('zm_tipo_tallas') || 'calzado' } catch (e) { return 'calzado' } })()); return `<button type="button" data-modo="${m}" onclick="cambiarTipoTallas('${m}')" style="padding:5px 14px;font-size:0.8rem;border:none;cursor:pointer;font-weight:600;background:${modo === m ? '#E91E8C' : '#fff'};color:${modo === m ? '#fff' : '#888'}">${m === 'calzado' ? 'Calzado' : 'Ropa'}</button>` }).join('')}
-          </div>
-        </div>
-        ${['calzado','ropa'].map(m => { const ropaActiva = (d.tallas_disponibles || []).some(t => TALLAS_ROPA.includes(String(t)) && !TALLAS.includes(String(t))); const modo = ropaActiva ? 'ropa' : ((() => { try { return localStorage.getItem('zm_tipo_tallas') || 'calzado' } catch (e) { return 'calzado' } })()); return `
-        <div class="rejilla-tallas" data-modo="${m}" style="display:${modo === m ? 'grid' : 'none'};grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px">
-  ${(m === 'ropa' ? TALLAS_ROPA : TALLAS).map(t => `
+        <p style="font-weight:600;margin-bottom:1rem;color:#333">Tallas disponibles</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px">
+  ${TALLAS.map(t => `
     <label class="talla-label" style="display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 8px;border-radius:6px;cursor:pointer;border:2px solid ${d.tallas_disponibles && d.tallas_disponibles.includes(t) ? '#E91E8C' : 'transparent'};background:${d.tallas_disponibles && d.tallas_disponibles.includes(t) ? '#fce4f3' : '#f5f5f5'}">
       <input type="checkbox" value="${t}" style="display:none" onchange="toggleTalla(this)" ${d.tallas_disponibles && d.tallas_disponibles.includes(t) ? 'checked' : ''}>
       <span>${t}</span>
     </label>
   `).join('')}
-</div>` }).join('')}
+</div>
       </div>
 
       <div style="border-top:1px solid #eee;padding-top:1rem;margin-bottom:1rem">
@@ -10357,12 +10347,6 @@ window.toggleDescuento = () => {
   if (chk && pct) pct.style.display = chk.checked ? 'flex' : 'none'
 }
 
-window.cambiarTipoTallas = (modo) => {
-  try { localStorage.setItem('zm_tipo_tallas', modo) } catch (e) {}
-  document.querySelectorAll('.rejilla-tallas').forEach(g => { g.style.display = g.dataset.modo === modo ? 'grid' : 'none' })
-  document.querySelectorAll('#tipo-tallas-sel button').forEach(b => { const on = b.dataset.modo === modo; b.style.background = on ? '#E91E8C' : '#fff'; b.style.color = on ? '#fff' : '#888' })
-}
-
 window.toggleTalla = (input) => {
   const label = input.closest('.talla-label')
   if (input.checked) {
@@ -10529,7 +10513,7 @@ window.guardarProducto = async () => {
   const btn = document.getElementById('btn-guardar')
   if (btn) { btn.textContent = 'Guardando...'; btn.disabled = true }
 
-  const tallas = [...new Set([...document.querySelectorAll('.talla-label input:checked')].map(i => i.value))]
+  const tallas = [...document.querySelectorAll('.talla-label input:checked')].map(i => i.value)
   console.log(`[Guardar] Tallas seleccionadas (${tallas.length}):`, tallas)
   const variantesData = await subirImagenesVariantes()
   console.log(`[Guardar] Colores a guardar (${variantesData.length}):`, variantesData.map(v => v.color))
@@ -10745,7 +10729,7 @@ window.editarProducto = async (id) => {
 
     // Derivar tallas disponibles desde las variantes (fuente de verdad)
     // Esto garantiza que los checkboxes estén correctamente marcados al editar
-    const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+    const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
     const tallasDeVariantes = [...new Set(variantes.filter(v => v.producto_id === id).map(v => v.talla))].filter(Boolean)
     tallasDeVariantes.sort((a, b) => TALLAS_ORDEN.indexOf(a) - TALLAS_ORDEN.indexOf(b))
     if (tallasDeVariantes.length > 0) {
@@ -13004,7 +12988,7 @@ window.buscarProductoPedidoEdicion = (texto) => {
   window.posicionarDropdownCarrito('ep-prod-resultados', 'ep-buscar-prod')
   if (!texto || texto.length < 2) { res.style.display = 'none'; return }
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const terminos = texto.toLowerCase().split(' ').filter(Boolean)
   const filtradas = variantes.filter(v => {
     const prod = productos.find(p => p.id === v.producto_id)
@@ -13208,7 +13192,7 @@ window.seleccionarModeloEdicion = (productoId, color) => {
   if (inp) inp.value = `${prod?.nombre || ''} · ${color}`
   if (res) res.style.display = 'none'
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const varsColor = variantes
     .filter(v => v.producto_id === productoId && v.color === color)
     .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
@@ -14390,7 +14374,7 @@ if (modalAnterior) modalAnterior.remove()
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
   const varsProd = variantes.filter(v => v.producto_id === productoId)
   const colores = [...new Set(varsProd.map(v => v.color).filter(Boolean))]
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   // Precios por nivel (con los mismos defaults que usa el resto del POS)
   const pMenudeo = parseFloat(producto.precio_menudeo) || 0
@@ -14678,7 +14662,7 @@ window.renderCorridaTallas = (productoId, color) => {
   const { variantes, inventario } = window._posData
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const varsColor = variantes
     .filter(v => v.producto_id === productoId && v.color === color)
     .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
@@ -14766,7 +14750,7 @@ window.sugerirCorrida = (productoId, color) => {
   const { variantes, inventario } = window._posData
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   const varsColor = variantes
     .filter(v => v.producto_id === productoId && v.color === color)
@@ -14885,7 +14869,7 @@ window.seleccionarColorModalPOS = (productoId, color) => {
   const { variantes, inventario } = window._posData
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   if (window._posSeleccion && window._posSeleccion.color) {
     guardarBufferColor(productoId, window._posSeleccion.color)
@@ -15136,7 +15120,7 @@ window.seleccionarColorPOS = (productoId, color) => {
   const { variantes, inventario } = window._posData
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   document.querySelectorAll('[id^="pos-color-"]').forEach(el => {
     el.style.borderColor = 'transparent'
@@ -15356,7 +15340,7 @@ window.agregarCorridaPOS = (productoId) => {
   const producto = productos.find(p => p.id === productoId)
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   const varsColor = variantes
     .filter(v => v.producto_id === productoId && v.color === color)
@@ -15710,7 +15694,7 @@ window.buscarCambioPOS = (texto) => {
     return
   }
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = variantes.filter(v => v.producto_id === p.id)
     const colores = [...new Set(varsProducto.map(v => v.color))]
@@ -15828,7 +15812,7 @@ window.editarCorridaEnCarrito = (key) => {
   const { inventario, variantes } = window._posData
   const sucursalId = document.getElementById('pos-sucursal') ? document.getElementById('pos-sucursal').value : ''
   const invSucursal = inventario.filter(i => i.sucursal_id === sucursalId)
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
 
   const varsColor = variantes
     .filter(v => v.producto_id === producto_id && v.color === color)
@@ -30581,7 +30565,7 @@ window.buscarCambioCarrito = (texto) => {
     return
   }
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = (variantes || []).filter(v => v.producto_id === p.id)
     const colores = [...new Set(varsProducto.map(v => v.color))]
@@ -30934,7 +30918,7 @@ window.buscarProductoCarrito = (texto) => {
   if (!res) return
   posicionarDropdownCarrito('c-prod-resultados', 'c-buscar-prod')
   if (!texto || texto.length < 2) { res.style.display = 'none'; return }
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const terminos = texto.toLowerCase().split(' ').filter(Boolean)
   const filtradas = variantes.filter(v => {
     const prod = productos.find(p => p.id === v.producto_id)
@@ -31979,7 +31963,7 @@ window.seleccionarModeloCorrida = (productoId, color) => {
   document.getElementById('c-buscar-corrida').value = `${prod?.nombre || ''} · ${color}`
   document.getElementById('c-corrida-resultados').style.display = 'none'
 
-  const TALLAS_ORDEN = TALLAS_ORDEN_GLOBAL
+  const TALLAS_ORDEN = ['22','22.5','23','23.5','24','24.5','25','25.5','26','26.5','27','Unica']
   const varsColor = variantes
     .filter(v => v.producto_id === productoId && v.color === color)
     .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
