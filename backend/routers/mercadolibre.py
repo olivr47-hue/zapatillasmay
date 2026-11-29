@@ -2562,6 +2562,8 @@ def publicar_producto(body: dict):
             pref_modelo = _norm_sku(producto.get("sku_interno") or "")
             hermano = None
             for it in items_ml:
+                if "forbidden" in (it.get("sub_status") or []):
+                    continue   # finalizada por ML (p. ej. categoria incorrecta): esta muerta, se puede republicar
                 if it["status"] in ("active", "paused", "under_review") and it["seller_sku"]:
                     skus_ya_publicados.add(_norm_sku(it["seller_sku"]))
                     if hermano is None and pref_modelo and _norm_sku(it["seller_sku"]).startswith(pref_modelo + "-"):
