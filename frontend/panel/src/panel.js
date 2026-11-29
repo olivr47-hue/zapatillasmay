@@ -12776,7 +12776,7 @@ window.activarEdicionPedido = async (pedidoId) => {
             </div>
             <div id="ep-corrida-tallas" style="display:none;background:#f9f9f9;border-radius:8px;padding:12px;margin-top:10px">
               <p style="font-size:0.8rem;font-weight:600;color:#333;margin-bottom:8px" id="ep-corrida-titulo">Selecciona tallas:</p>
-              <div id="ep-corrida-tallas-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+              <div id="ep-corrida-tallas-grid" class="tallas-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
               <button class="btn btn-primary" style="background:#6a1b9a;border-color:#6a1b9a" onclick="window.agregarCorridaAlPedidoEdicion()">📦 Agregar corrida</button>
             </div>
           </div>
@@ -12803,8 +12803,12 @@ window.activarEdicionPedido = async (pedidoId) => {
               </div>
               <div style="display:flex;align-items:center;gap:6px">
                 <label style="font-size:0.78rem;color:#888">Cant.</label>
-                <input type="number" min="1" value="${item.cantidad}" style="width:60px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;font-size:0.85rem"
-                  onchange="window._editItems[${idx}].cantidad = parseInt(this.value)||1; window._editItems[${idx}].subtotal = window._editItems[${idx}].cantidad * window._editItems[${idx}].precio_unitario; window.recalcularPreciosEdicion(); window._renderEdicion()">
+                <div class="stepper-cant" style="display:flex;align-items:center;gap:4px">
+                  <button type="button" class="stepper-btn" onclick="window.cambiarCantItemEdicion(${idx}, -1)" aria-label="Quitar un par" ${item.cantidad <= 1 ? 'disabled' : ''}>−</button>
+                  <input type="number" min="1" value="${item.cantidad}" style="width:52px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;font-size:0.85rem;text-align:center"
+                    onchange="window._editItems[${idx}].cantidad = parseInt(this.value)||1; window._editItems[${idx}].subtotal = window._editItems[${idx}].cantidad * window._editItems[${idx}].precio_unitario; window.recalcularPreciosEdicion(); window._renderEdicion()">
+                  <button type="button" class="stepper-btn" onclick="window.cambiarCantItemEdicion(${idx}, 1)" aria-label="Agregar un par">+</button>
+                </div>
               </div>
               <div style="display:flex;align-items:center;gap:6px">
                 <label style="font-size:0.78rem;color:#888">Precio</label>
@@ -12945,6 +12949,7 @@ window.buscarProductoPedidoEdicion = (texto) => {
     .slice(0, 30)
 
   res.style.display = 'block'
+  const _stEp = Math.max(res.scrollTop, (window._scrollRes || {})[res.id] || 0)
   res.innerHTML = arr.map(g => {
     const chips = g.vars
       .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
@@ -12953,12 +12958,15 @@ window.buscarProductoPedidoEdicion = (texto) => {
         const stock = inv ? inv.cantidad : 0
         const enPedido = (window._editItems || []).filter(i => i.variante_id === v.id).reduce((s, i) => s + i.cantidad, 0)
         return `
+          <div class="chip-box" style="position:relative;display:inline-block">
           <button onmousedown="event.preventDefault()" onclick="window.quickAddPedidoEdicion('${v.id}')" ${stock <= 0 ? 'disabled' : ''}
             style="position:relative;min-width:50px;min-height:48px;padding:5px 9px;border:1.5px solid ${enPedido > 0 ? '#E91E8C' : '#ddd'};border-radius:10px;background:${enPedido > 0 ? '#fce4f3' : '#fff'};font-family:inherit;cursor:${stock <= 0 ? 'not-allowed' : 'pointer'};${stock <= 0 ? 'opacity:0.45;' : ''}display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;touch-action:manipulation">
             <span style="font-size:0.92rem;font-weight:800;color:#333">T${v.talla}</span>
             <span style="font-size:0.6rem;font-weight:600;color:${stock > 0 ? '#2e7d32' : '#c62828'}">${stock > 0 ? 'stock ' + stock : 'agotado'}</span>
             ${enPedido > 0 ? `<span style="position:absolute;top:-7px;right:-7px;background:#E91E8C;color:#fff;border-radius:100px;min-width:19px;height:19px;font-size:0.65rem;display:flex;align-items:center;justify-content:center;font-weight:800;padding:0 4px">${enPedido}</span>` : ''}
-          </button>`
+          </button>
+          ${enPedido > 0 ? `<button type="button" class="chip-menos" onmousedown="event.preventDefault()" onclick="window.quitarParPedidoEdicion('${v.id}')" title="Quitar 1 par" aria-label="Quitar 1 par">−</button>` : ''}
+          </div>`
       }).join('')
     return `
       <div style="padding:11px 12px;border-bottom:1px solid #f0f0f0">
@@ -12968,9 +12976,18 @@ window.buscarProductoPedidoEdicion = (texto) => {
           <span style="font-size:0.86rem;font-weight:600;line-height:1.2">${g.nombre}</span>
           <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:7px">${chips}</div>
+        <div class="chips-tallas" style="display:flex;flex-wrap:wrap;gap:9px">${chips}</div>
       </div>`
   }).join('')
+  res.scrollTop = _stEp
+}
+
+// Guarda dónde va el scroll del listado para que, al redibujarlo tras tocar una talla, siga en el mismo lugar
+window._guardarScrollRes = (id) => {
+  const el = document.getElementById(id)
+  window._scrollRes = window._scrollRes || {}
+  window._scrollRes[id] = el ? el.scrollTop : 0
+  setTimeout(() => { if (window._scrollRes) delete window._scrollRes[id] }, 2500)
 }
 
 // Toca una talla = agregar 1 par al pedido (buscador queda abierto)
@@ -12981,6 +12998,7 @@ window.quickAddPedidoEdicion = async (varianteId) => {
   const prod = v ? productos.find(p => p.id === v.producto_id) : null
   const pedidoId = window._editPedidoId
   const queryActual = document.getElementById('ep-buscar-prod')?.value || ''
+  window._guardarScrollRes('ep-prod-resultados')
 
   const items = window._editItems || []
   const totalPares = items.reduce((s, i) => s + i.cantidad, 0) + 1
@@ -13012,6 +13030,49 @@ window.quickAddPedidoEdicion = async (varianteId) => {
       if (inp) { inp.value = queryActual; window.buscarProductoPedidoEdicion(queryActual) }
     }, 300)
   } catch(e) { alert('Error: ' + e.message) }
+}
+
+// Quita 1 par de esa talla (par suelto): si queda más de 1 resta; si es el último, lo elimina del pedido (con su aviso si estaba apartado)
+window.quitarParPedidoEdicion = async (varianteId) => {
+  const items = window._editItems || []
+  const idx = items.findIndex(i => i.variante_id === varianteId && !i.es_corrida)
+  if (idx < 0) { if (typeof mostrarToastPanel === 'function') mostrarToastPanel('Ese par es de una corrida: quítalo desde la lista de abajo'); return }
+  const item = items[idx]
+  const pedidoId = window._editPedidoId
+  const queryActual = document.getElementById('ep-buscar-prod')?.value || ''
+  window._guardarScrollRes('ep-prod-resultados')
+  try {
+    if (item.cantidad > 1) {
+      const r = await fetch(API + '/pedidos/' + pedidoId + '/items/' + item.id, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cantidad: item.cantidad - 1, precio_unitario: item.precio_unitario })
+      })
+      if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.error || 'No se pudo quitar el par'); return }
+      const resItems = await fetch(API + '/pedidos/' + pedidoId + '/items').then(r2 => r2.json())
+      window._editItems = Array.isArray(resItems) ? resItems : []
+      window.recalcularPreciosEdicion()
+      window._renderEdicion()
+    } else {
+      await window.eliminarItemEdicion(item.id, idx)
+    }
+    if (typeof mostrarToastPanel === 'function') mostrarToastPanel('− 1 par quitado')
+    if (queryActual) setTimeout(() => {
+      const inp = document.getElementById('ep-buscar-prod')
+      if (inp) { inp.value = queryActual; window.buscarProductoPedidoEdicion(queryActual) }
+    }, 300)
+  } catch (e) { alert('Error: ' + e.message) }
+}
+
+// Cantidad de un renglón del pedido con botones − / +
+window.cambiarCantItemEdicion = (idx, delta) => {
+  const it = (window._editItems || [])[idx]
+  if (!it) return
+  const y = window.scrollY
+  it.cantidad = Math.max(1, (parseInt(it.cantidad) || 1) + delta)
+  it.subtotal = it.cantidad * it.precio_unitario
+  window.recalcularPreciosEdicion()
+  window._renderEdicion()
+  window.scrollTo(0, y)
 }
 
 // ── Corrida: buscador por modelo, grid de tallas con +/- ────────────────────
@@ -30192,7 +30253,7 @@ function renderCarritoAbierto(p) {
           </div>
           <div id="c-corrida-tallas" style="display:none;background:#f9f9f9;border-radius:8px;padding:12px;margin-top:8px">
             <p style="font-size:0.8rem;font-weight:600;color:#333;margin-bottom:8px">Selecciona tallas a agregar:</p>
-            <div id="c-corrida-tallas-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+            <div id="c-corrida-tallas-grid" class="tallas-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
             <button class="btn btn-primary" style="background:#6a1b9a;border-color:#6a1b9a" onclick="agregarCorridaAlCarritoActivo()">📦 Agregar corrida</button>
           </div>
         </div>
@@ -30787,6 +30848,7 @@ window.buscarProductoCarrito = (texto) => {
     .slice(0, 30)
 
   res.style.display = 'block'
+  const _stC = Math.max(res.scrollTop, (window._scrollRes || {})[res.id] || 0)
   res.innerHTML = arr.map(g => {
     const chips = g.vars
       .sort((a, b) => TALLAS_ORDEN.indexOf(a.talla) - TALLAS_ORDEN.indexOf(b.talla))
@@ -30797,12 +30859,15 @@ window.buscarProductoCarrito = (texto) => {
         const enCarrito = window._carritoActivo.items.filter(i => i.variante_id === v.id && !i.es_corrida).reduce((s, i) => s + i.cantidad, 0)
           + ((window._carritoActivo._pend || {})[v.id] || 0)   // pares recién tocados que el servidor todavía está guardando
         return `
+          <div class="chip-box" style="position:relative;display:inline-block">
           <button onmousedown="event.preventDefault()" onclick="quickAddCarrito('${v.id}')" ${stock <= 0 ? 'disabled' : ''}
                   style="position:relative;min-width:50px;min-height:48px;padding:5px 9px;border:1.5px solid ${enCarrito > 0 ? '#E91E8C' : '#ddd'};border-radius:10px;background:${enCarrito > 0 ? '#fce4f3' : '#fff'};font-family:inherit;cursor:${stock <= 0 ? 'not-allowed' : 'pointer'};${stock <= 0 ? 'opacity:0.45' : ''};display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;touch-action:manipulation">
             <span style="font-size:0.92rem;font-weight:800;color:#333">T${v.talla}</span>
             <span style="font-size:0.6rem;font-weight:600;color:${stock > 0 ? '#2e7d32' : '#c62828'}">${stock > 0 ? 'stock ' + stock : 'agotado'}</span>
             ${enCarrito > 0 ? `<span style="position:absolute;top:-7px;right:-7px;background:#E91E8C;color:#fff;border-radius:100px;min-width:19px;height:19px;font-size:0.65rem;display:flex;align-items:center;justify-content:center;font-weight:800;padding:0 4px">${enCarrito}</span>` : ''}
-          </button>`
+          </button>
+          ${enCarrito > 0 ? `<button type="button" class="chip-menos" onmousedown="event.preventDefault()" onclick="quitarParCarrito('${v.id}')" title="Quitar 1 par" aria-label="Quitar 1 par">−</button>` : ''}
+          </div>`
       }).join('')
     return `
       <div style="padding:11px 12px;border-bottom:1px solid #f0f0f0">
@@ -30813,9 +30878,10 @@ window.buscarProductoCarrito = (texto) => {
           <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
           <span style="margin-left:auto;font-size:0.8rem;font-weight:700;color:#E91E8C;white-space:nowrap">$${_precioTierCarrito(productos.find(p => p.id === g.vars[0].producto_id), _tierActualCarrito(1))}/par</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:7px">${chips}</div>
+        <div class="chips-tallas" style="display:flex;flex-wrap:wrap;gap:9px">${chips}</div>
       </div>`
   }).join('')
+  res.scrollTop = _stC
 }
 
 // Toca una talla en el buscador = agregar 1 par al carrito del cliente (refresca y deja el buscador abierto)
@@ -30872,6 +30938,7 @@ window.quickAddCarrito = (varianteId) => {
   ca._pend = ca._pend || {}
   const paresAntes = ca.items.reduce((s, i) => s + (i.cantidad < 0 ? 0 : i.cantidad), 0) + Object.values(ca._pend).reduce((s, n) => s + n, 0)
   ca._pend[varianteId] = (ca._pend[varianteId] || 0) + 1
+  window._guardarScrollRes('c-prod-resultados')
   mostrarToastPanel('✓ ' + (prod?.nombre || '') + ' T' + (v?.talla || '') + ' · ' + (paresAntes + 1) + ' pares')
   const q = document.getElementById('c-buscar-prod')?.value
   if (q) buscarProductoCarrito(q)   // la talla se marca al instante
@@ -30924,6 +30991,51 @@ async function _quickAddReal(varianteId) {
   if (window._carritoActivo !== ca) return   // mientras tanto abrió otro carrito
   renderCarritoAbierto(ca.pedidoData)
   // Reabrir el buscador con la misma búsqueda para seguir agregando tallas (outlast del timer de blur)
+  if (queryActual) setTimeout(() => {
+    const inp = document.getElementById('c-buscar-prod')
+    if (inp) { inp.value = queryActual; buscarProductoCarrito(queryActual) }
+  }, 300)
+}
+
+// Quita 1 par de esa talla (par suelto) del carrito: respeta el orden de la fila de toques
+window.quitarParCarrito = (varianteId) => {
+  if (!window._carritoActivo) return
+  window._guardarScrollRes('c-prod-resultados')
+  window._qaCola = window._qaCola.then(() => _quitarParReal(varianteId)).catch(() => {})
+}
+
+async function _quitarParReal(varianteId) {
+  const ca = window._carritoActivo
+  if (!ca) return
+  const item = ca.items.find(i => i.variante_id === varianteId && !i.es_corrida && i.cantidad > 0)
+  if (!item) { mostrarToastPanel('Ese par es de una corrida o ya no está: quítalo desde la lista del pedido'); return }
+  const queryActual = document.getElementById('c-buscar-prod') ? document.getElementById('c-buscar-prod').value : ''
+  try {
+    if (item.cantidad > 1) {
+      const r = await fetch(API + '/pedidos/' + ca.pedidoId + '/items/' + item.id, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cantidad: item.cantidad - 1, precio_unitario: item.precio_unitario })
+      })
+      if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.error || 'No se pudo quitar el par'); return }
+    } else {
+      if (item.reservado && !confirm('Ese par ya está APARTADO: se libera y regresa al inventario. ¿Quitarlo?')) return
+      let r = await fetch(API + '/pedidos/' + ca.pedidoId + '/items/' + item.id + (item.reservado ? '?forzar=true' : ''), { method: 'DELETE' })
+      let d = await r.json().catch(() => ({}))
+      if (!d.ok && d.code === 'RESERVADO') {
+        if (!confirm('Ese par ya está APARTADO. ¿Quitarlo de todos modos? Se libera y regresa al inventario.')) return
+        r = await fetch(API + '/pedidos/' + ca.pedidoId + '/items/' + item.id + '?forzar=true', { method: 'DELETE' })
+        d = await r.json().catch(() => ({}))
+      }
+      if (!d.ok) { alert(d.error || 'No se pudo quitar el par'); return }
+    }
+    const its = await fetch(API + '/pedidos/' + ca.pedidoId + '/items').then(r => r.json())
+    ca.items = Array.isArray(its) ? its : []
+    ca._tier = null
+    await recalcularPreciosCarrito()
+  } catch (e) { alert('Error: ' + e.message); return }
+  if (window._carritoActivo !== ca) return
+  mostrarToastPanel('− 1 par quitado')
+  renderCarritoAbierto(ca.pedidoData)
   if (queryActual) setTimeout(() => {
     const inp = document.getElementById('c-buscar-prod')
     if (inp) { inp.value = queryActual; buscarProductoCarrito(queryActual) }

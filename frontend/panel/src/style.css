@@ -1807,3 +1807,20 @@ td:last-child,  th:last-child  { padding-right:18px; }
   .cab-movil > div { flex:1 1 100% !important; min-width:0 !important; }
   .cab-movil .btn { flex:1 1 auto; justify-content:center; }
 }
+
+
+/* ── Tallas (par suelto) y corridas: en el celular envuelven a varias filas (antes iban en una sola fila con scroll horizontal y se saltaban al inicio al tocar),
+      con botones − y + grandes para el dedo ── */
+.chip-menos { position:absolute; right:-9px; bottom:-9px; width:24px; height:24px; border-radius:50%; border:none; background:#c62828; color:#fff; font-size:1.05rem; font-weight:800; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; z-index:2; touch-action:manipulation }
+.stepper-btn { background:#f1f5f9; color:#475569; border:none; border-radius:6px; width:28px; height:28px; font-size:1.1rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; touch-action:manipulation }
+.stepper-btn:disabled { opacity:.35; cursor:not-allowed }
+@media (max-width:900px) {
+  div.chips-tallas[style], div.tallas-grid[style] { flex-wrap:wrap !important; overflow-x:visible !important; padding-bottom:0 !important; gap:12px !important }
+  .chips-tallas button:not(.chip-menos) { min-width:66px !important; min-height:56px !important }
+  .chip-menos { width:30px; height:30px; right:-12px; bottom:-12px; font-size:1.3rem }
+  .tallas-grid .size-card { flex:1 1 calc(50% - 8px); min-width:0 !important }
+  .tallas-grid .size-card button { width:42px !important; height:42px !important; font-size:1.4rem !important }
+  .tallas-grid .size-card input[type=number] { width:56px !important; height:42px !important }
+  .stepper-btn { width:42px; height:42px; font-size:1.4rem }
+  .stepper-cant input[type=number] { width:56px !important; height:42px !important }
+}
