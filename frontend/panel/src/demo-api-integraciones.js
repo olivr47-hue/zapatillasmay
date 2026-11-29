@@ -134,7 +134,10 @@ export function registrarRutasIntegraciones({ db, ruta, num, q }) {
   // ═══════════════════════════ TEMU ═══════════════════════════
   const tmProds = () => prods().map((p, i) => ({ id: 'tm-' + (601000 + i * 17), titulo: `${p.nombre} para dama`, estado: i === 4 ? 'En revisión' : i === 9 ? 'Pausado' : 'Activo', sku: p.sku_interno,
     precio: Math.round(num(p.precio_menudeo) * 0.9), skus: varsDe(p).length, stock: varsDe(p).reduce((s, v) => s + stockDe(v), 0), vistas: 420 - i * 19, imagen: p.imagen_principal }))
-  ruta('GET', /^\/temu\/resumen$/, () => ({ conectado: true, tienda: 'Zapatillas May (demo)', region: 'México', productos: { total: prods().length, activos: prods().length - 2, revision: 1, pausados: 1 }, pedidos_30d: { n: 18, total: 9640 }, ventas_hoy: 3, token_vence: ep(-60) }))
+  ruta('GET', /^\/temu\/resumen$/, () => ({ conectado: true, tienda: 'Zapatillas May (demo)', region: 'México', productos: { total: prods().length, activos: prods().length - 2, revision: 1, pausados: 1 }, pedidos_30d: { n: 18, total: 9640 }, ventas_hoy: 3, token_vence: ep(-60), auto: { ventas: true, stock: true }, claves: { app_key: true, app_secret: true, access_token: true } }))
+  ruta('POST', /^\/temu\/sync-stock$/, () => ({ productos: prods().length, cambios: 2, aplicados: 0, sin_cambio: 310, sin_match: 0, errores: [], detalle: [{ goods: 1, sku: 'L-TAC-0101-NEG-25', antes: 4, despues: 3 }, { goods: 2, sku: 'L-TAC-0102-ROJ-24', antes: 2, despues: 1 }], simulacion: true }))
+  ruta('POST', /^\/temu\/sync-ventas$/, () => ({ revisadas: 6, procesadas: 0, enviados: 0, entregados: 1, cancelados: 0, sin_match: [], errores: [] }))
+
   ruta('GET', /^\/temu\/productos$/, () => ({ productos: tmProds() }))
   ruta('GET', /^\/temu\/pedidos$/, () => ({ pedidos: Array.from({ length: 10 }, (_, i) => {
     const p = prods()[(i * 3) % prods().length], v = varsDe(p)[i % 6] || {}

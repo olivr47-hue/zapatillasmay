@@ -489,7 +489,7 @@ def _marcar_modelo_real(filas):
         print(f"[pedidos] modelo real no disponible: {e}")
 
 
-_COL_ORDEN_CANAL = {"tiktok": "tiktok_order_id", "shein": "shein_order_id", "mercadolibre": "ml_order_id", "walmart": "walmart_order_id", "amazon": "amazon_order_id"}
+_COL_ORDEN_CANAL = {"tiktok": "tiktok_order_id", "shein": "shein_order_id", "mercadolibre": "ml_order_id", "walmart": "walmart_order_id", "amazon": "amazon_order_id", "temu": "temu_order_id"}
 
 
 @router.post("/guia-impresa")

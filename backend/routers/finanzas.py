@@ -86,6 +86,19 @@ def _factor_ml(ids):
     return out
 
 
+def _factor_temu(ids):
+    """{pedido_id: factor} de los pedidos de Temu con lo que Temu le paga a la tienda (estimatedRevenue, guardado en canal_neto):
+    factor = neto / total. «Tu utilidad» de Temu = lo que Temu paga - corrida, igual que en TikTok y MercadoLibre."""
+    out = {}
+    ids = [i for i in ids if i]
+    for k in range(0, len(ids), 150):
+        for p in supabase_get(f"pedidos?id=in.({','.join(ids[k:k + 150])})&canal=eq.temu&canal_neto=not.is.null&select=id,total,canal_neto") or []:
+            t = float(p.get('total') or 0)
+            if t > 0:
+                out[p['id']] = max(0.0, float(p.get('canal_neto') or 0) / t)
+    return out
+
+
 def _es_tiktok(canal, origen_cliente) -> bool:
     return (canal or '').lower() == 'tiktok' or origen_cliente == 'tiktok'
 
@@ -100,7 +113,7 @@ def _cuenta_en_tu_utilidad(canal, origen_cliente):
         return True
     if origen_cliente == 'llego_solo':
         return canal != 'shein'
-    if canal in ('web', 'online', 'mercadolibre', 'whatsapp', 'tiktok', 'fb_marketplace'):   # 'tiktok' = pedidos que el sistema importa solo de TikTok Shop; 'fb_marketplace' = ventas de Facebook Marketplace (se capturan en el Punto de venta con ese canal)
+    if canal in ('web', 'online', 'mercadolibre', 'whatsapp', 'tiktok', 'fb_marketplace', 'temu'):   # 'tiktok' = pedidos que el sistema importa solo de TikTok Shop; 'fb_marketplace' = ventas de Facebook Marketplace (se capturan en el Punto de venta con ese canal)
         return True
     if canal == 'portal_mayoreo':
         return origen_cliente in _ORIGEN_PROPIO
@@ -710,7 +723,7 @@ def reporte_financiero(sucursal_id: str, mes: str = None):
         for _pid in _pedidos_a_precio_sitio([p for p in pedidos if not cuenta.get(p['id'])]):
             cuenta[_pid] = True   # venta de mostrador cobrada al precio del sitio (+$80): cuenta como venta que llega sola
         tt_ids = {p['id'] for p in pedidos if _es_tiktok(p.get('canal'), origenes.get(p.get('cliente_id')))}
-        _fml = _factor_ml([p['id'] for p in pedidos])   # MercadoLibre: lo que ML paga (menos comisión y envío)
+        _fml = {**_factor_ml([p['id'] for p in pedidos]), **_factor_temu([p['id'] for p in pedidos])}   # MercadoLibre y Temu: lo que pagan (menos sus cargos)
         if ids_pedidos:
             # 1. Todos los items en una sola consulta
             # En bloques y paginado: antes era UNA consulta con todos los ids en la URL (se
@@ -838,6 +851,7 @@ _GRUPOS_TU_UTILIDAD = [
     ("portal_solas", "Portal: clientas que se registraron solas"),
     ("clientes_nuevos", "Clientas nuevas que llegaron solas (pedidos capturados por ti o tu equipo)"),
     ("tiktok", "TikTok (pedidos que llegan solos al sistema y los capturados con el cliente TikTok)"),
+    ("temu", "Temu (pedidos que llegan solos; con lo que Temu paga a la tienda)"),
     ("fb_marketplace", "Facebook Marketplace"),
     ("mostrador_sitio", "Punto de venta cobrado al precio del sitio (+$80)"),
 ]
@@ -864,6 +878,8 @@ def tu_utilidad_desglose(sucursal_id: str, mes: str = None):
                 return "tiktok"
             if canal in ('web', 'online'):
                 return "tienda"
+            if canal == 'temu':
+                return "temu"
             if canal == 'mercadolibre':
                 return "mercadolibre"
             if canal == 'whatsapp':
@@ -894,7 +910,7 @@ def tu_utilidad_desglose(sucursal_id: str, mes: str = None):
             for pr in supabase_get(f"productos?id=in.({','.join(pids[k:k + 150])})&select=id,costo,precio_corrida,precio_menudeo") or []:
                 pmap[pr['id']] = pr
         _tt = {p['id'] for p in pedidos if grupo(p) == 'tiktok'}
-        _fml = _factor_ml(ids)   # MercadoLibre: lo que ML paga (menos comisión y envío)
+        _fml = {**_factor_ml(ids), **_factor_temu(ids)}   # MercadoLibre y Temu: lo que pagan (menos sus cargos)
         por_pedido = {}
         for i in items:
             cant = int(i.get('cantidad') or 0)
@@ -1013,7 +1029,7 @@ def estado_resultados(sucursal_id: str):
                 _cuenta[_pid] = True   # venta de mostrador cobrada al precio del sitio (+$80)
             _tt = {p['id'] for p in pedidos if _es_tiktok(p.get('canal'), _orig.get(p.get('cliente_id')))}
             ventas_prod = cmv = 0.0
-            _fml = _factor_ml(ids)
+            _fml = {**_factor_ml(ids), **_factor_temu(ids)}
             if ids:
                 items = []
                 for _k in range(0, len(ids), 150):

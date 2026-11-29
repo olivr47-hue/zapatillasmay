@@ -147,7 +147,7 @@ const modulos = [
   { id: 'walmart', icon: '🏬', label: 'Walmart', section: 'Integraciones', soloAdmin: true },
   { id: 'amazon', icon: '📦', label: 'Amazon', section: 'Integraciones', soloAdmin: true },
   { id: 'tiktok', icon: '🎵', label: 'TikTok Shop', section: 'Integraciones', soloAdmin: true },
-  { id: 'temu', icon: '🛍️', label: 'Temu', section: 'Integraciones', soloAdmin: true, soloDemo: true },
+  { id: 'temu', icon: '🛍️', label: 'Temu', section: 'Integraciones', soloAdmin: true },
   { id: 'conexiones', icon: '🔌', label: 'Conexiones', section: 'Integraciones', soloAdmin: true },
   { id: 'notificaciones', icon: '🔔', label: 'Notificaciones push', section: 'Integraciones', soloAdmin: true },
   { id: 'correo', icon: '📧', label: 'Correo corporativo', section: 'Principal', soloAdmin: true },

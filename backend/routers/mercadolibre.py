@@ -614,7 +614,7 @@ def _aplicar_precios_utilidad(cambios: list):
                 pendientes.append({**fila, "aplicado": False, "error": str(r)[:200]})
             else:
                 ok.append(c)
-                pendientes.append({**fila, "aplicado": True})
+                pendientes.append({**fila, "aplicado": True, "error": None})
         except Exception as e:
             err = str(getattr(e, "detail", e))[:200]
             fallos.append({**c, "error": err})

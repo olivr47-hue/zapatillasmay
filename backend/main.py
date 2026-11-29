@@ -19,6 +19,7 @@ from routers import catalogos
 from routers import mercadolibre
 from routers import shein
 from routers import walmart
+from routers import temu
 from routers import amazon
 from routers import analytics
 from routers import searchconsole
@@ -66,7 +67,7 @@ except ImportError:
 # cabeceras CORS (si no, el navegador las ve como error de red, no como 401).
 # Respeta AUTH_ENFORCE igual que require_staff (despliegue seguro).
 _PREFIJOS_PROTEGIDOS = (
-    "/chatbot", "/finanzas", "/ml", "/shein", "/walmart", "/amazon", "/tiktok", "/analytics",
+    "/chatbot", "/finanzas", "/ml", "/shein", "/walmart", "/amazon", "/tiktok", "/temu", "/analytics",
     "/campanas", "/crm", "/emails", "/catalogos", "/merchant", "/businessprofile",
     "/searchconsole", "/push", "/imagenes", "/sucursales", "/carrito-abandonado",
     "/resenas", "/sugerencias", "/referidos", "/pinterest", "/catalogo",
@@ -75,7 +76,7 @@ _PREFIJOS_PROTEGIDOS = (
 # (método o "*", regex del path completo)
 _PUBLICAS = [(m, _re.compile(r)) for m, r in (
     ("*",    r"/chatbot/whatsapp"), ("*", r"/chatbot/meta"),                 # webhooks Meta (validan firma)
-    ("*",    r"/ml/(auth|callback)"), ("POST", r"/ml/notificaciones"),       # OAuth + webhook ML
+    ("*",    r"/ml/(auth|callback)"), ("POST", r"/ml/notificaciones"), ("POST", r"/temu/webhook"),       # OAuth + webhook ML; aviso de Temu (solo dispara una sincronización)
     ("*",    r"/shein/(auth|callback)"), ("*", r"/tiktok/(authorize|callback|instalar-token|broker/firmar|broker/refrescar)"), ("GET", r"/redes/pinterest/callback"),
     ("*",    r"/analytics/(setup|setup/callback)"), ("GET", r"/analytics/producto-popularidad"),
     ("GET",  r"/catalogos(/(?!todos$).*)?"),   # /catalogos/todos (incluye inactivos) solo personal
@@ -110,7 +111,7 @@ def _coincide(lista, metodo, path):
 # Se dejan abiertas a todo el personal las rutas que usan pantallas de vendedor (recibir mercancía, órdenes, etc.).
 _SOLO_ADMIN = [(m, _re.compile(r)) for m, r in (
     ("*",   r"/analytics(/.*)?"),
-    ("*",   r"/(ml|shein|walmart|amazon|tiktok)(/.*)?"),
+    ("*",   r"/(ml|shein|walmart|amazon|tiktok|temu)(/.*)?"),
     ("*",   r"/emails(/.*)?"),                                   # buzón corporativo (contacto-web es público: se evalúa antes)
     ("*",   r"/push/(enviar|suscriptores|lista|historial|diagnostico)"),
     ("*",   r"/finanzas/(reporte|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),
@@ -251,6 +252,7 @@ app.include_router(catalogos.router)
 app.include_router(mercadolibre.router)
 app.include_router(shein.router)
 app.include_router(walmart.router)
+app.include_router(temu.router)
 app.include_router(amazon.router)
 app.include_router(analytics.router)
 app.include_router(searchconsole.router)
@@ -418,6 +420,39 @@ def _loop_walmart_ventas():
             print(f"[walmart-ventas] Error en loop: {e}")
             _se.mal("walmart", "ventas", e)
         _time.sleep(10 * 60)
+
+def _loop_temu_ventas():
+    """Cada 10 minutos: registra las ventas nuevas de Temu (pedido + descuento de inventario + lo que Temu le paga a la tienda) y pone al día
+    los pedidos que Temu marca como enviados, entregados o cancelados."""
+    _time.sleep(320)
+    while True:
+        try:
+            from routers.temu import _hacer_sync_ventas_temu, configurado, _cfg as _tcfg
+            if configurado() and _tcfg("TEMU_VENTAS_AUTO") == "1":
+                res = _hacer_sync_ventas_temu()
+                _se.ok_res("temu", "ventas", res)
+                if res.get("procesadas") or res.get("enviados") or res.get("entregados") or res.get("cancelados"):
+                    print(f"[temu-ventas] nuevas: {res['procesadas']}, enviadas: {res['enviados']}, entregadas: {res['entregados']}, canceladas: {res['cancelados']}")
+                if res.get("errores"):
+                    print(f"[temu-ventas] errores: {res['errores'][:3]}")
+        except Exception as e:
+            print(f"[temu-ventas] Error en loop: {e}")
+            _se.mal("temu", "ventas", e)
+        _time.sleep(10 * 60)
+
+def _loop_temu_stock():
+    """Cada 30 minutos manda a Temu el stock del ERP de lo ya publicado (igual que SHEIN, Walmart y MercadoLibre)."""
+    _time.sleep(1700)
+    while True:
+        try:
+            from routers.temu import _hacer_sync_stock_temu, configurado, _cfg as _tcfg
+            if configurado() and _tcfg("TEMU_STOCK_AUTO") == "1":
+                res = _hacer_sync_stock_temu()
+                _se.ok_res("temu", "stock", res, 30)
+        except Exception as e:
+            print(f"[temu-stock] Error en loop: {e}")
+            _se.mal("temu", "stock", e, 30)
+        _time.sleep(30 * 60)
 
 def _loop_shein_stock():
     """Cada 30 minutos manda a SHEIN el stock del ERP de lo ya publicado (igual que Walmart y MercadoLibre):
@@ -968,6 +1003,10 @@ def _iniciar_hilos():
     t3wv = threading.Thread(target=_loop_walmart_ventas, daemon=True)
     t3wv.start()
     print("[walmart-ventas] Hilo de ventas iniciado (cada 10 min)")
+    # Temu: ventas y existencias (solo hacen algo si Temu está conectado y el interruptor correspondiente está encendido)
+    threading.Thread(target=_loop_temu_ventas, daemon=True).start()
+    threading.Thread(target=_loop_temu_stock, daemon=True).start()
+    print("[temu] Hilos de ventas (10 min) y existencias (30 min) iniciados; apagados hasta encender sus interruptores")
     # SHEIN: mantener existencias al día
     t3bs = threading.Thread(target=_loop_shein_stock, daemon=True)
     t3bs.start()
