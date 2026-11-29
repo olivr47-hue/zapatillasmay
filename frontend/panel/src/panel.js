@@ -8638,7 +8638,7 @@ window.buscarVariante = (texto, prefijo) => {
             <span style="font-size:0.86rem;font-weight:600;line-height:1.2">${g.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+          <div class="chips-tallas" style="display:flex;gap:9px;flex-wrap:wrap">${chips}</div>
         </div>`
     }).join('')
     resultadosDiv.style.display = 'block'
@@ -8789,6 +8789,7 @@ window.buscarProductoRecibir = (texto) => {
   }
 
   const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
+  const _stRes = resultadosDiv.scrollTop
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = variantes.filter(v => v.producto_id === p.id)
     const colores = [...new Set(varsProducto.map(v => v.color))]
@@ -8799,10 +8800,13 @@ window.buscarProductoRecibir = (texto) => {
       const chips = varsColor.map(v => {
         const yaAgregado = (window._recibirItems || []).find(i => i.variante_id === v.id)?.cantidad || 0
         return `
+        <div class="chip-box" style="position:relative;display:inline-block">
         <button onclick="agregarProductoRecibir('${v.id}','${p.id}','${_ja((p.nombre || ''))}','${(v.talla || '').replace(/'/g, "\\'")}','${(color || '').replace(/'/g, "\\'")}','${p.imagen_principal || ''}',${p.costo || 0})"
           style="position:relative;min-width:42px;min-height:38px;padding:5px 10px;border:1.5px solid ${yaAgregado > 0 ? '#2e7d32' : '#ddd'};border-radius:8px;background:${yaAgregado > 0 ? '#e8f5e9' : 'white'};color:#333;font-size:0.85rem;font-weight:700;cursor:pointer">T${v.talla}
           ${yaAgregado > 0 ? `<span style="position:absolute;top:-7px;right:-7px;background:#2e7d32;color:#fff;border-radius:100px;min-width:18px;height:18px;font-size:0.62rem;display:flex;align-items:center;justify-content:center;font-weight:800;padding:0 3px">${yaAgregado}</span>` : ''}
         </button>
+        ${yaAgregado > 0 ? `<button type="button" class="chip-menos" onclick="quitarProductoRecibir('${v.id}')" title="Quitar 1 par" aria-label="Quitar 1 par">−</button>` : ''}
+        </div>
       `}).join('')
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
@@ -8812,11 +8816,12 @@ window.buscarProductoRecibir = (texto) => {
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+          <div class="chips-tallas" style="display:flex;gap:9px;flex-wrap:wrap">${chips}</div>
         </div>
       `
     }).join('')
   }).join('')
+  resultadosDiv.scrollTop = _stRes
 }
 
 window.agregarProductoRecibir = (varianteId, productoId, nombre, talla, color, imagen, costoDefault) => {
@@ -8837,9 +8842,35 @@ window.agregarProductoRecibir = (varianteId, productoId, nombre, talla, color, i
   if (buscador) buscarProductoRecibir(buscador.value)
 }
 
+// Quita 1 par de esa talla (si era el último, la quita de la lista)
+window.quitarProductoRecibir = (varianteId) => {
+  const items = window._recibirItems || []
+  const idx = items.findIndex(i => i.variante_id === varianteId)
+  if (idx < 0) return
+  if ((items[idx].cantidad || 1) > 1) {
+    items[idx].cantidad -= 1
+    if ((items[idx].a_estanteria || 0) > items[idx].cantidad) items[idx].a_estanteria = items[idx].cantidad
+  } else items.splice(idx, 1)
+  renderListaRecibir()
+  const buscador = document.getElementById('rec-buscar')
+  if (buscador) buscarProductoRecibir(buscador.value)
+}
+
+// Cantidad de un renglón con botones − / + (con 1 par, el − se apaga: para quitarlo está la ✕)
+window.cambiarCantidadRecibirPaso = (idx, delta) => {
+  const item = (window._recibirItems || [])[idx]
+  if (!item) return
+  item.cantidad = Math.max(1, (parseInt(item.cantidad) || 1) + delta)
+  if ((item.a_estanteria || 0) > item.cantidad) item.a_estanteria = item.cantidad
+  renderListaRecibir()
+  const buscador = document.getElementById('rec-buscar')
+  if (buscador) buscarProductoRecibir(buscador.value)
+}
+
 window.renderListaRecibir = () => {
   const cont = document.getElementById('rec-lista')
   if (!cont) return
+  const _stLista = cont.scrollTop
   const items = window._recibirItems || []
   const barraAtajos = items.length === 0 ? '' : `
     <div style="position:sticky;top:0;background:#fff;z-index:2;padding:8px 0;border-bottom:1px solid #eee;font-size:0.76rem;color:#5f6b7a">
@@ -8861,8 +8892,12 @@ window.renderListaRecibir = () => {
           <p style="font-size:0.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.nombre}</p>
           <p style="font-size:0.72rem;color:#888">${item.color} · T${item.talla}</p>
         </div>
-        <input type="number" min="1" value="${item.cantidad}" oninput="actualizarCantidadRecibir(${idx}, this.value)"
-               title="Cantidad que llegó" style="width:50px;text-align:center;border:1px solid #ddd;border-radius:6px;padding:4px;font-size:0.85rem">
+        <div class="stepper-cant" style="display:flex;align-items:center;gap:3px">
+          <button type="button" class="stepper-btn" onclick="cambiarCantidadRecibirPaso(${idx}, -1)" aria-label="Quitar un par" ${item.cantidad <= 1 ? 'disabled' : ''}>−</button>
+          <input type="number" min="1" value="${item.cantidad}" oninput="actualizarCantidadRecibir(${idx}, this.value)"
+                 title="Cantidad que llegó" style="width:50px;text-align:center;border:1px solid #ddd;border-radius:6px;padding:4px;font-size:0.85rem">
+          <button type="button" class="stepper-btn" onclick="cambiarCantidadRecibirPaso(${idx}, 1)" aria-label="Agregar un par">+</button>
+        </div>
         <div style="display:flex;align-items:center;gap:2px">
           <span style="font-size:0.72rem;color:#888">$</span>
           <input type="number" step="0.01" min="0" value="${item.costo_unitario}" oninput="actualizarCostoRecibir(${idx}, this.value)"
@@ -8877,6 +8912,7 @@ window.renderListaRecibir = () => {
         <button onclick="eliminarItemRecibir(${idx})" style="background:none;border:none;color:#c62828;cursor:pointer;font-size:1.1rem">✕</button>
       </div>
     `).join('')
+  cont.scrollTop = _stLista
   actualizarTotalRecibir()
 }
 
@@ -9101,6 +9137,7 @@ window.buscarProductoNC = (texto) => {
   }
 
   const TALLAS_ORDEN = ['22', '22.5', '23', '23.5', '24', '24.5', '25', '25.5', '26', '26.5', '27', 'Unica']
+  const _stRes = resultadosDiv.scrollTop
   resultadosDiv.innerHTML = prodsFiltrados.map(p => {
     const varsProducto = variantes.filter(v => v.producto_id === p.id)
     const colores = [...new Set(varsProducto.map(v => v.color))]
@@ -9112,10 +9149,13 @@ window.buscarProductoNC = (texto) => {
       const chips = varsColor.map(v => {
         const yaAgregado = (window._ncItems || []).find(i => i.variante_id === v.id)?.cantidad || 0
         return `
+        <div class="chip-box" style="position:relative;display:inline-block">
         <button onclick="agregarProductoNC('${v.id}','${p.id}','${_ja((p.nombre || ''))}','${(v.talla || '').replace(/'/g, "\\'")}','${(color || '').replace(/'/g, "\\'")}','${p.imagen_principal || ''}',${precioSugerido})"
           style="position:relative;min-width:42px;min-height:38px;padding:5px 10px;border:1.5px solid ${yaAgregado > 0 ? '#2e7d32' : '#ddd'};border-radius:8px;background:${yaAgregado > 0 ? '#e8f5e9' : 'white'};color:#333;font-size:0.85rem;font-weight:700;cursor:pointer">T${v.talla}
           ${yaAgregado > 0 ? `<span style="position:absolute;top:-7px;right:-7px;background:#2e7d32;color:#fff;border-radius:100px;min-width:18px;height:18px;font-size:0.62rem;display:flex;align-items:center;justify-content:center;font-weight:800;padding:0 3px">${yaAgregado}</span>` : ''}
         </button>
+        ${yaAgregado > 0 ? `<button type="button" class="chip-menos" onclick="quitarProductoNC('${v.id}')" title="Quitar 1 par" aria-label="Quitar 1 par">−</button>` : ''}
+        </div>
       `}).join('')
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
@@ -9125,11 +9165,12 @@ window.buscarProductoNC = (texto) => {
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+          <div class="chips-tallas" style="display:flex;gap:9px;flex-wrap:wrap">${chips}</div>
         </div>
       `
     }).join('')
   }).join('')
+  resultadosDiv.scrollTop = _stRes
 }
 
 window.agregarProductoNC = (varianteId, productoId, nombre, talla, color, imagen, precioSugerido) => {
@@ -9147,9 +9188,30 @@ window.agregarProductoNC = (varianteId, productoId, nombre, talla, color, imagen
   if (buscador) buscarProductoNC(buscador.value)
 }
 
+window.quitarProductoNC = (varianteId) => {
+  const items = window._ncItems || []
+  const idx = items.findIndex(i => i.variante_id === varianteId)
+  if (idx < 0) return
+  if ((items[idx].cantidad || 1) > 1) items[idx].cantidad -= 1
+  else items.splice(idx, 1)
+  renderListaNC()
+  const buscador = document.getElementById('nc-buscar')
+  if (buscador) buscarProductoNC(buscador.value)
+}
+
+window.cambiarCantidadNCPaso = (idx, delta) => {
+  const item = (window._ncItems || [])[idx]
+  if (!item) return
+  item.cantidad = Math.max(1, (parseInt(item.cantidad) || 1) + delta)
+  renderListaNC()
+  const buscador = document.getElementById('nc-buscar')
+  if (buscador) buscarProductoNC(buscador.value)
+}
+
 window.renderListaNC = () => {
   const cont = document.getElementById('nc-lista')
   if (!cont) return
+  const _stNC = cont.scrollTop
   const items = window._ncItems || []
   cont.innerHTML = items.length === 0
     ? '<p style="color:#aaa;font-size:0.85rem;text-align:center;padding:2rem 1rem">Busca un modelo a la izquierda y toca la talla para agregarlo</p>'
@@ -9160,11 +9222,16 @@ window.renderListaNC = () => {
           <p style="font-size:0.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.nombre}</p>
           <p style="font-size:0.72rem;color:#888">${item.color} · T${item.talla}</p>
         </div>
-        <input type="number" min="1" value="${item.cantidad}" oninput="actualizarCantidadNC(${idx}, this.value)"
-               title="Cantidad" style="width:50px;text-align:center;border:1px solid #ddd;border-radius:6px;padding:4px;font-size:0.85rem">
+        <div class="stepper-cant" style="display:flex;align-items:center;gap:3px">
+          <button type="button" class="stepper-btn" onclick="cambiarCantidadNCPaso(${idx}, -1)" aria-label="Quitar un par" ${item.cantidad <= 1 ? 'disabled' : ''}>−</button>
+          <input type="number" min="1" value="${item.cantidad}" oninput="actualizarCantidadNC(${idx}, this.value)"
+                 title="Cantidad" style="width:50px;text-align:center;border:1px solid #ddd;border-radius:6px;padding:4px;font-size:0.85rem">
+          <button type="button" class="stepper-btn" onclick="cambiarCantidadNCPaso(${idx}, 1)" aria-label="Agregar un par">+</button>
+        </div>
         <button onclick="eliminarItemNC(${idx})" style="background:none;border:none;color:#c62828;cursor:pointer;font-size:1.1rem">✕</button>
       </div>
     `).join('')
+  cont.scrollTop = _stNC
   actualizarMontoSugeridoNC()
 }
 
@@ -15652,7 +15719,7 @@ window.buscarCambioPOS = (texto) => {
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+          <div class="chips-tallas" style="display:flex;gap:9px;flex-wrap:wrap">${chips}</div>
         </div>
       `
     }).join('')
@@ -30487,7 +30554,7 @@ window.buscarCambioCarrito = (texto) => {
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+          <div class="chips-tallas" style="display:flex;gap:9px;flex-wrap:wrap">${chips}</div>
         </div>
       `
     }).join('')
