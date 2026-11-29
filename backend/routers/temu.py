@@ -566,13 +566,13 @@ def _fotos_de(m: dict) -> list:
     return fotos
 
 
-def _armar_temu(m: dict) -> dict:
+def _armar_temu(m: dict, titulo_ov=None, precio_ov=None) -> dict:
     """Producto del ERP → {payload para temu.local.goods.v3.add, problemas, avisos, resumen}."""
     p = m["producto"]
     problemas, avisos = [], []
     fotos = _fotos_de(m)
     vs = [v for v in m["variantes"] if v.get("sku") and (v.get("stock") or 0) > 0]
-    precio = round(float(p.get("precio_menudeo") or 0) + _ajuste_precio())
+    precio = round(float(precio_ov)) if precio_ov and float(precio_ov) > 0 else round(float(p.get("precio_menudeo") or 0) + _ajuste_precio())
     if not fotos:
         problemas.append("Sin fotos")
     elif len(fotos) < 3:
@@ -583,7 +583,7 @@ def _armar_temu(m: dict) -> dict:
         problemas.append("Sin precio")
     if len(vs) > 500:
         problemas.append("Más de 500 tallas")
-    titulo = " ".join(str(p.get("nombre") or "").split())
+    titulo = " ".join(str(titulo_ov or p.get("nombre") or "").split())
     if len(titulo) < 8:
         problemas.append("Nombre muy corto")
     largo, ancho, alto = _caja_cm()
@@ -669,6 +669,7 @@ def temu_publicar(datos: dict, _admin=Depends(require_admin)):
     """Sube modelos a Temu. Body: {"sku_internos": [...], "confirmar": true}. Sin confirmar solo revisa (no manda nada).
     Máximo 25 por vez. Un modelo ya subido no se repite (externalGoodsId es único por tienda)."""
     skus = [str(x).strip() for x in (datos.get("sku_internos") or []) if str(x).strip()]
+    ovs = datos.get("overrides") or {}
     if not skus:
         raise HTTPException(status_code=400, detail="Elige al menos un modelo")
     if len(skus) > _LOTE_MAX_PUBLICAR:
@@ -686,7 +687,8 @@ def temu_publicar(datos: dict, _admin=Depends(require_admin)):
         if not ms:
             resultados.append({"sku_interno": sku, "estado": "no_encontrado"})
             continue
-        a = _armar_temu(ms[0])
+        ov = ovs.get(sku) or {}
+        a = _armar_temu(ms[0], ov.get("titulo"), ov.get("precio"))
         if a["problemas"]:
             resultados.append({"sku_interno": sku, "estado": "con_problemas", "problemas": a["problemas"]})
             continue

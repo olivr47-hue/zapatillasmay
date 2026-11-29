@@ -99,21 +99,33 @@ window._tmEnviar = async (pedidoId) => {
 
 // ── Subir productos nuevos a Temu ──
 window._tmSel = window._tmSel || new Set()
-window._tmSubirChk = (sku, on) => { if (on) { if (window._tmSel.size >= 25) { alert('Máximo 25 modelos por vez.'); window._tmSubir && window._tmTab('subir'); return } window._tmSel.add(sku) } else window._tmSel.delete(sku); const c = document.getElementById('tm-sel-n'); if (c) c.textContent = window._tmSel.size }
-window._tmSubirListos = () => { window._tmSel.clear(); (window._tmModelos || []).filter(m => m.listo).slice(0, 25).forEach(m => window._tmSel.add(m.sku_interno)); window._tmTab('subir') }
-window._tmSubirLimpiar = () => { window._tmSel.clear(); window._tmTab('subir') }
+window._tmOv = window._tmOv || {}
+const _tmContar = () => { const c = document.getElementById('tm-sel-n'); if (c) c.textContent = `${window._tmSel.size} de ${(window._tmModelos || []).filter(m => m.listo).length} seleccionados` }
+const _tmMarcar = (fn) => { window._tmSel = new Set((window._tmModelos || []).filter(m => m.listo && fn(m)).map(m => m.sku_interno)); document.querySelectorAll('[data-tm-chk]').forEach(c => { c.checked = window._tmSel.has(c.dataset.tmChk) }); _tmContar() }
+window._tmSubirChk = (sku, on) => { if (on) window._tmSel.add(sku); else window._tmSel.delete(sku); _tmContar() }
+window._tmSubirListos = () => _tmMarcar(() => true)
+window._tmSubirMinFotos = (n) => _tmMarcar(m => m.fotos >= n)
+window._tmSubirLimpiar = () => _tmMarcar(() => false)
+window._tmSubirOv = (sku, campo, v) => { (window._tmOv[sku] = window._tmOv[sku] || {})[campo] = campo === 'precio' ? (parseFloat(v) || 0) : v }
 window._tmSubirEjecutar = async (confirmar) => {
   const skus = [...window._tmSel]; const out = document.getElementById('tm-subir-res'); if (!out) return
   if (!skus.length) { out.innerHTML = aviso('Marca al menos un modelo.'); return }
-  if (confirmar && !confirm(`¿Subir ${skus.length} modelo(s) a Temu? Temu los revisará y, si cumplen, los publicará.`)) return
-  out.innerHTML = '<p style="color:#888;font-size:0.84rem">Trabajando… puede tardar un poco.</p>'
+  if (confirmar && !confirm(`¿Subir ${skus.length} modelo(s) a Temu? Temu los revisará y, si cumplen, los publicará.\n\nSe mandan de 25 en 25 y puede tardar unos minutos.`)) return
+  const ET = { enviado: ['Enviado a Temu', '#166534', '#dcfce7'], listo: ['Listo para subir', '#1d4ed8', '#dbeafe'], ya_subido: ['Ya estaba subido', '#555', '#eee'], con_problemas: ['Con problemas', '#991b1b', '#fee2e2'], error: ['Error', '#991b1b', '#fee2e2'], no_encontrado: ['No encontrado', '#991b1b', '#fee2e2'] }
+  const todos = []
   try {
-    const d = await llamar('/publicar', 'POST', { sku_internos: skus, confirmar })
-    const ET = { enviado: ['Enviado a Temu', '#166534', '#dcfce7'], listo: ['Listo para subir', '#1d4ed8', '#dbeafe'], ya_subido: ['Ya estaba subido', '#555', '#eee'], con_problemas: ['Con problemas', '#991b1b', '#fee2e2'], error: ['Error', '#991b1b', '#fee2e2'], no_encontrado: ['No encontrado', '#991b1b', '#fee2e2'] }
-    out.innerHTML = aviso(confirmar ? `Resultado: ${d.resultados.filter(r => r.estado === 'enviado').length} enviado(s) de ${d.resultados.length}. ${esc(d.nota || '')}` : 'Así quedaría (no se mandó nada a Temu):', confirmar && d.resultados.some(r => r.estado === 'error') ? 'error' : 'ok')
-      + tabla([{ t: 'Modelo' }, { t: 'Estado' }, { t: 'Detalle' }], d.resultados.map(r => { const [t, c, bg] = ET[r.estado] || [r.estado, '#555', '#eee']; return `<tr>${td(`<span style="font-family:monospace;font-size:0.76rem">${esc(r.sku_interno)}</span>`)}${td(badge(t, c, bg))}${td(esc([...(r.problemas || []), r.error || '', r.goods_id ? 'ID en Temu ' + r.goods_id : '', ...(r.avisos || [])].filter(Boolean).join(' · ')))}</tr>` }), '')
-    if (confirmar) window._tmSel.clear()
-  } catch (e) { out.innerHTML = aviso(esc(e.message || e), 'error') }
+    for (let i = 0; i < skus.length; i += 25) {
+      out.innerHTML = `<p style="color:#888;font-size:0.84rem">Trabajando… ${Math.min(i + 25, skus.length)} de ${skus.length}</p>`
+      const lote = skus.slice(i, i + 25); const overrides = {}
+      lote.forEach(k => { const o = window._tmOv[k]; if (o) overrides[k] = { titulo: (o.titulo || '').trim() || null, precio: o.precio || null } })
+      const d = await llamar('/publicar', 'POST', { sku_internos: lote, confirmar, overrides })
+      todos.push(...d.resultados)
+      if (d.resultados.some(r => r.estado === 'error')) break
+    }
+  } catch (e) { if (!todos.length) { out.innerHTML = aviso(esc(e.message || e), 'error'); return } }
+  out.innerHTML = aviso(confirmar ? `Resultado: ${todos.filter(r => r.estado === 'enviado').length} enviado(s) de ${skus.length}. Temu revisa cada producto solo; mira su estado en la pestaña Productos unos 10 minutos después.` : 'Así quedaría (no se mandó nada a Temu):', confirmar && todos.some(r => r.estado === 'error') ? 'error' : 'ok')
+    + `<div style="max-height:300px;overflow-y:auto">` + tabla([{ t: 'Modelo' }, { t: 'Estado' }, { t: 'Detalle' }], todos.map(r => { const [t, c, bg] = ET[r.estado] || [r.estado, '#555', '#eee']; return `<tr>${td(`<span style="font-family:monospace;font-size:0.76rem">${esc(r.sku_interno)}</span>`)}${td(badge(t, c, bg))}${td(esc([...(r.problemas || []), r.error || '', r.goods_id ? 'ID en Temu ' + r.goods_id : '', ...(r.avisos || [])].filter(Boolean).join(' · ')))}</tr>` }), '') + '</div>'
+  if (confirmar) { todos.filter(r => r.estado === 'enviado').forEach(r => window._tmSel.delete(r.sku_interno)); _tmContar() }
 }
 window._tmVerPreview = async (sku) => {
   const out = document.getElementById('tm-subir-prev'); if (!out) return
@@ -163,15 +175,31 @@ window._tmTab = async (tab) => {
     } else if (tab === 'subir') {
       const d = await llamar('/catalogo-sin-publicar')
       window._tmModelos = d.modelos
-      const estado = (m) => m.publicado ? badge('Ya en Temu', '#555', '#eee') : (m.problemas || []).length ? badge('Falta: ' + m.problemas.join(', '), '#991b1b', '#fee2e2') : badge('Listo', '#166534', '#dcfce7')
+      const pend = d.modelos.filter(m => !m.publicado)
+      window._tmModelos = pend
+      window._tmSel = new Set(pend.filter(m => m.listo && m.fotos >= 3).map(m => m.sku_interno))
+      pend.forEach(m => { window._tmOv[m.sku_interno] = { titulo: m.nombre, precio: m.precio } })
+      const n3 = pend.filter(m => m.listo && m.fotos >= 3).length
+      const fb = (m) => { const ok = m.fotos >= 3; return `<span style="background:${ok ? '#f0fdf4' : '#fffbeb'};color:${ok ? '#166534' : '#b45309'};font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:100px;white-space:nowrap">${m.fotos} foto${m.fotos === 1 ? '' : 's'}</span>` }
+      const fila = (m) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #f5f5f5;font-size:0.82rem;${m.listo ? '' : 'opacity:0.6'}">
+        <input type="checkbox" ${m.listo ? '' : 'disabled'} ${window._tmSel.has(m.sku_interno) ? 'checked' : ''} data-tm-chk="${esc(m.sku_interno)}" onchange="window._tmSubirChk('${esc(m.sku_interno)}', this.checked)" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
+        ${m.imagen ? `<img src="${esc(m.imagen)}" style="width:34px;height:34px;object-fit:cover;border-radius:6px;flex-shrink:0">` : ''}
+        <input type="text" value="${esc(m.nombre)}" oninput="window._tmSubirOv('${esc(m.sku_interno)}','titulo',this.value)" style="flex:1;min-width:140px;padding:5px 7px;border:1px solid #ddd;border-radius:6px;font-size:0.8rem">
+        <span style="color:#888">$</span><input type="number" step="1" min="0" value="${m.precio || 0}" oninput="window._tmSubirOv('${esc(m.sku_interno)}','precio',this.value)" style="width:80px;padding:5px 7px;border:1px solid #ddd;border-radius:6px;font-size:0.8rem">
+        ${fb(m)}${m.listo ? '' : badge('Falta: ' + m.problemas.join(', '), '#991b1b', '#fee2e2')}
+        <span style="color:#aaa;font-family:monospace;font-size:0.74rem">${esc(m.sku_interno)}</span>
+        ${btn('Ver', `window._tmVerPreview('${esc(m.sku_interno)}')`)}</div>`
+      const lk = 'cursor:pointer;color:#e8590c'
       body.innerHTML = (d.conectado ? '' : aviso('Todavía no está conectada la app: puedes revisar qué modelos están listos, pero para subirlos hay que conectar Temu (pestaña Conexión).'))
-        + card(`<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px"><div style="max-width:660px"><h3 style="margin:0 0 4px;font-size:1rem">Subir modelos nuevos a Temu</h3>
-          <p style="margin:0;font-size:0.82rem;color:#888">Se mandan los modelos activos con existencias y fotos. El código de cada talla es el del ERP, así después se relacionan solas las existencias y los pedidos. El precio en Temu es el del panel <b>+ ${mxn(d.ajuste_precio)}</b> (se cambia en Conexiones → Temu → ajuste de precio). Temu reconoce la categoría y revisa cada producto por su cuenta.</p>
-          <p style="margin:6px 0 0;font-size:0.8rem;color:#555"><b>${d.listos}</b> listos · <b>${d.publicados}</b> ya en Temu · seleccionados: <b id="tm-sel-n">${window._tmSel.size}</b> (máx. 25 por vez)</p></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('Marcar los listos', 'window._tmSubirListos()')}${btn('Quitar marcas', 'window._tmSubirLimpiar()')}${btn('Ver cómo quedaría', 'window._tmSubirEjecutar(false)')}${btn('Subir a Temu', 'window._tmSubirEjecutar(true)', true)}</div></div>
-          <div id="tm-subir-res" style="margin-top:1rem"></div>`)
-        + card(tabla([{ t: '' }, { t: 'Modelo' }, { t: 'Categoría en Temu' }, { t: 'Fotos', der: true }, { t: 'Tallas', der: true }, { t: 'Existencias', der: true }, { t: 'Precio en Temu', der: true }, { t: 'Estado' }, { t: '' }],
-          d.modelos.slice(0, 300).map(m => `<tr>${td(m.listo ? `<input type="checkbox" ${window._tmSel.has(m.sku_interno) ? 'checked' : ''} onchange="window._tmSubirChk('${esc(m.sku_interno)}', this.checked)">` : '')}${td(`<div style="display:flex;gap:10px;align-items:center">${m.imagen ? `<img src="${esc(m.imagen)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px">` : ''}<div><b>${esc(m.nombre)}</b><br><span style="font-size:0.7rem;color:#aaa;font-family:monospace">${esc(m.sku_interno)}</span></div></div>`)}${td(esc(m.categoria))}${td(m.fotos, true)}${td(m.tallas, true)}${td(m.stock, true)}${td(mxn(m.precio), true)}${td(estado(m))}${td(btn('Ver', `window._tmVerPreview('${esc(m.sku_interno)}')`))}</tr>`), 'No hay modelos para subir.'))
+        + card(pend.length ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0.75rem">
+          <p style="margin:0;font-size:0.86rem;color:#92400e;max-width:700px"><b>${pend.length} modelo(s)</b> sin subir a Temu (${d.publicados} ya están) — <b>${n3}</b> tienen 3+ fotos y vienen marcados. Ajusta título y precio de cada uno (ya incluye +${mxn(d.ajuste_precio)} sobre el panel). El código de cada talla es el del ERP, así se relacionan solas las existencias y los pedidos.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('Ver cómo quedaría', 'window._tmSubirEjecutar(false)')}${btn('Subir seleccionados a Temu', 'window._tmSubirEjecutar(true)', true)}</div></div>
+          <div style="display:flex;gap:14px;align-items:center;margin-bottom:8px;font-size:0.78rem;flex-wrap:wrap">
+            <label style="${lk}" onclick="window._tmSubirListos()">Seleccionar todos</label><label style="${lk}" onclick="window._tmSubirLimpiar()">Ninguno</label>
+            <label style="${lk}" onclick="window._tmSubirMinFotos(3)">Solo con 3+ fotos</label><label style="${lk}" onclick="window._tmSubirMinFotos(5)">Solo con 5+ fotos</label>
+            <span id="tm-sel-n" style="color:#888;margin-left:auto">${window._tmSel.size} de ${pend.filter(m => m.listo).length} seleccionados</span></div>
+          <div style="max-height:420px;overflow-y:auto;border:1px solid #eee;border-radius:8px">${pend.map(fila).join('')}</div>
+          <div id="tm-subir-res" style="margin-top:1rem"></div>` : '<p style="margin:0;color:#166534;font-size:0.86rem">Ya tienes todo tu catálogo subido a Temu.</p>')
         + '<div id="tm-subir-prev" style="margin-top:1rem"></div>'
     } else if (tab === 'pedidos') {
       const d = await llamar('/pedidos')
