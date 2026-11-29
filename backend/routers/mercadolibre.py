@@ -901,6 +901,16 @@ def _ml_cargos_orden(orden: dict):
             envio = sum(float(x.get("cost") or 0) for x in (c.get("senders") or []) if isinstance(x, dict))
         except Exception:
             pass
+        # Varias órdenes de un mismo comprador pueden viajar en UN solo paquete (pack): ML da el costo de ese envío completo en cada una,
+        # y sumarlo en todas lo contaba doble. Se reparte entre las órdenes del paquete.
+        pack = orden.get("pack_id")
+        if pack and envio:
+            try:
+                n = len((ml_get(f"/packs/{pack}") or {}).get("orders") or [])
+                if n > 1:
+                    envio = envio / n
+            except Exception:
+                pass
     return round(comision, 2), round(envio, 2)
 
 
