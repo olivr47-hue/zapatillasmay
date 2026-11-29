@@ -1649,7 +1649,7 @@ def tiktok_nuevos_lista(refrescar: bool = False, _staff=Depends(require_staff)):
 
 
 @router.post("/nuevos/publicar")
-def tiktok_nuevos_publicar(sku_interno: str, modo: str = "borrador", titulo: str = "", precio: float = 0, solo_vista: bool = False, _admin=Depends(require_admin)):
+def tiktok_nuevos_publicar(sku_interno: str, modo: str = "borrador", titulo: str = "", precio: float = 0, solo_vista: bool = False, _staff=Depends(require_staff)):
     """Sube UN modelo nuevo a TikTok. modo=borrador lo deja como borrador de prueba (no se publica); modo=publicar lo crea publicado (pasa a revision de TikTok).
     solo_vista=true arma el producto sin subir nada. Una llamada por modelo."""
     import tiktok_nuevos
