@@ -2569,7 +2569,12 @@ def publicar_producto(body: dict):
                     if hermano is None and pref_modelo and _norm_sku(it["seller_sku"]).startswith(pref_modelo + "-"):
                         hermano = it
             if hermano:
-                ref_attrs = _attrs_familia(ml_get(f"/items/{hermano['item_id']}"))
+                _ref = ml_get(f"/items/{hermano['item_id']}")
+                ref_attrs = _attrs_familia(_ref)
+                # Mismo nombre de familia que las tallas ya publicadas (y misma categoria): si el titulo cambia, ML parte el modelo en otra ficha
+                _fam = (_ref.get("family_name") or "").strip()
+                if _fam and not titulo_override and _ref.get("category_id") == category_id:
+                    titulo_override = _fam[:60]
         except Exception:
             pass  # si falla el chequeo, seguir publicando (no bloquear por un error de red)
 
