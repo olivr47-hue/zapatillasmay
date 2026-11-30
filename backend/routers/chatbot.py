@@ -380,6 +380,7 @@ Cuando tengas TODOS los datos (nombre completo + dirección + email + modelos + 
 - Si el cliente llega con un pedido del sitio web (lista de productos con SKU y precio), CONFÍA en esos datos — son reales aunque no estén en tu catálogo. Procesa el pedido sin cuestionar disponibilidad. Solo pide nombre, dirección y email para envío.
 - Si el cliente pide asesor humano: "Con gusto te comunico con una asesora, espera un momento 😊" y para de responder
 - Si preguntan por mayoreo o corrida: sigue la sección PRECIOS Y MAYOREO de arriba (mayorista registrada o no, NUNCA des precios de mayoreo ni de corrida por WhatsApp: mándala al Portal Mayorista o al WhatsApp de mayoristas 477 247 2285). NUNCA inventes precios.
+- Si en la conversación aparece "[La clienta envió una foto]", la foto SÍ te llegó: NUNCA digas que no recibiste o que no te llega una imagen. Si dice que el modelo que le propusiste no es el de su foto, discúlpate y pídele que la reenvíe para compararla otra vez con todo el catálogo; no repitas el mismo modelo.
 - Sé diferente en cada mensaje, no repitas el mismo texto
 - Responde siempre en español mexicano natural
 {_SECCION_SISTEMA}
@@ -409,7 +410,58 @@ def llamar_claude(mensajes, sistema):
         error = e.read().decode()
         raise Exception(f"Claude API error: {error}")
 
-def llamar_claude_con_imagen(img_b64, sistema, historial=[], caption=""):
+_CATS_FOTO = ("botas", "botines", "tacones", "sandalias", "flats", "plataformas", "tenis")
+
+
+def _miniatura(url: str, ancho: int = 360) -> str:
+    """Foto de Cloudinary en chico (rápida y barata de comparar). Si no es de Cloudinary, se deja igual."""
+    if "/image/upload/" in url and "/upload/w_" not in url:
+        return url.replace("/image/upload/", f"/image/upload/w_{ancho},q_auto,f_jpg/", 1)
+    return url
+
+
+def _modelos_por_foto(img_b64: str, productos: list) -> str:
+    """Compara la foto de la clienta CONTRA LAS FOTOS del catálogo (no solo contra los nombres) y regresa una pista para Maya
+    con los 1-2 modelos más parecidos. Antes Maya adivinaba por el texto del nombre («botin con hebilla») y confundía una bota
+    con doblez con un botín. Cualquier falla regresa "" y Maya sigue como antes."""
+    try:
+        r1 = llamar_claude([{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img_b64}},
+            {"type": "text", "text": "¿Qué tipo de calzado de dama es el de esta foto? Responde SOLO una palabra de esta lista: "
+                                     "botas (caña media o alta, que pasa del tobillo), botines (llegan al tobillo), tacones, sandalias, flats, plataformas, tenis, otro."}]}],
+            "Clasificas calzado en fotos. Respondes una sola palabra.")
+        palabra = (r1 or "").strip().lower()
+        cat = next((c for c in _CATS_FOTO if palabra.startswith(c[:4])), "")
+        if not cat:
+            return ""
+        cands = [p for p in productos if (p.get("categoria") or "").strip().lower() == cat and p.get("imagen_principal")][:45]
+        if len(cands) < 2:
+            return ""
+        bloques = [{"type": "text", "text": "FOTO DE LA CLIENTA:"},
+                   {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img_b64}},
+                   {"type": "text", "text": f"FOTOS DEL CATÁLOGO (categoría {cat}), cada una con su SKU:"}]
+        for p in cands:
+            sku = p.get("sku_interno") or p.get("id")
+            bloques.append({"type": "text", "text": f"SKU {sku}:"})
+            bloques.append({"type": "image", "source": {"type": "url", "url": _miniatura(p["imagen_principal"])}})
+        bloques.append({"type": "text", "text": "Elige las 1 o 2 fotos del catálogo MÁS parecidas al modelo de la clienta. Fíjate en la FORMA: altura de la caña, "
+                                                "doblez o pliegue, hebillas o correas, tipo y altura de tacón, punta. El color importa poco (casi todos los modelos "
+                                                "vienen en varios). Responde SOLO los SKU separados por coma, o NINGUNO si ninguno se parece de verdad."})
+        r2 = llamar_claude([{"role": "user", "content": bloques}], "Comparas fotos de calzado y respondes solo con SKU.")
+        skus = [s.strip() for s in re.split(r"[,\n]", (r2 or "").replace("SKU", "")) if s.strip()]
+        elegidos = [p for s in skus for p in cands if str(p.get("sku_interno") or p.get("id")) == s][:2]
+        if not elegidos:
+            return ""
+        print(f"[chatbot] foto → {cat} → {[p.get('sku_interno') for p in elegidos]}")
+        lista = "; ".join(f"[SKU:{p.get('sku_interno') or p.get('id')}] {p['nombre']}" for p in elegidos)
+        return (f"\nCOMPARACIÓN VISUAL (ya comparé su foto con las fotos del catálogo): los modelos más parecidos son: {lista}. "
+                f"Ofrece ESTOS (el primero es el más parecido); NO propongas otro modelo distinto.")
+    except Exception as e:
+        print(f"[chatbot] comparación por foto falló, sigue sin pista: {e}")
+        return ""
+
+
+def llamar_claude_con_imagen(img_b64, sistema, historial=[], caption="", pista=""):
     url = "https://api.anthropic.com/v1/messages"
     headers = {
         "x-api-key": get_api_key(),
@@ -442,7 +494,7 @@ def llamar_claude_con_imagen(img_b64, sistema, historial=[], caption=""):
             },
             {
                 "type": "text",
-                "text": texto_prompt
+                "text": texto_prompt + pista
             }
         ]
     }]
@@ -1206,6 +1258,10 @@ def obtener_historial(telefono, limite=10):
             if tipo == 'carrusel_saliente':
                 # Del carrusel solo guardamos el contexto como asistente
                 pass
+            elif tipo == 'imagen' and msg.startswith('[Imagen]'):
+                # Antes la foto de la clienta se descartaba del historial y en el siguiente mensaje Maya decía que «no le llegó ninguna imagen»
+                extra = re.sub(r'^\[Imagen\]\s*(https?://\S+)?\s*', '', msg).strip()
+                mensajes.append({"role": "user", "content": "[La clienta envió una foto" + (f" y escribió: {extra}" if extra else "") + "]"})
             elif msg.startswith('[') and not msg.startswith('[Botón]') and not msg.startswith('[Lista]'):
                 pass  # sticker, ubicacion, etc — no aportan al historial de venta
             elif msg:
@@ -2093,9 +2149,10 @@ async def _procesar_webhook_whatsapp(datos: dict):
                 # Retry igual que mensajes de texto
                 respuesta_claude = None
                 sistema = construir_sistema(construir_catalogo(productos, _es_mayorista), pedidos_cliente, _es_mayorista)   # con foto sí va el catálogo completo
+                pista_foto = _modelos_por_foto(img_b64, productos)   # compara su foto con las FOTOS del catálogo
                 for intento in range(2):
                     try:
-                        respuesta_claude = llamar_claude_con_imagen(img_b64, sistema, historial, caption=caption_img)
+                        respuesta_claude = llamar_claude_con_imagen(img_b64, sistema, historial, caption=caption_img, pista=pista_foto)
                         break
                     except Exception as e:
                         print(f"[chatbot] Error Claude imagen intento {intento+1}: {e}")
