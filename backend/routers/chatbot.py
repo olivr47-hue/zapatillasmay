@@ -207,7 +207,7 @@ def obtener_pedidos_cliente(telefono: str) -> list:
     try:
         return _pedidos_por_telefono(
             telefono,
-            "id,created_at,status,total,notas,direccion_envio,numero_guia,paqueteria,tracking_url,forma_pago",
+            "id,created_at,status,total,notas,direccion_envio,numero_guia,paqueteria,tracking_url,forma_pago,mp_payment_id",
             "&status=neq.cancelado", 5)
     except Exception as e:
         print(f"[pedidos-cliente] Error: {e}")
@@ -236,6 +236,8 @@ def _resumir_pedidos(pedidos: list) -> str:
         notas = p.get('notas', '')
         pid = str(p.get('id', ''))[:8]
         linea = f"• Pedido #{pid} | {st} | ${total:.0f} MXN"
+        if p.get('mp_payment_id'):   # la página de «gracias» le da a la clienta el número de pago de MercadoPago: que Maya lo reconozca como ESTE pedido
+            linea += f" | Folio de pago MercadoPago: {p['mp_payment_id']} (si la clienta menciona este número, es este pedido)"
         if direccion:
             linea += f" | Envío a: {direccion}"
         if guia and paq:
