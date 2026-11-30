@@ -269,6 +269,22 @@ def _seccion_precios(mayorista: bool) -> str:
 - Si dice que ya está registrada en el portal pero no la reconoces, dile que una asesora le confirma sus precios en un momento."""
 
 
+# Seccion para atender a quien pregunta por RENTAR el sistema (ERP MAY): llegan de la app en TikTok Shop, de zapatillasmay.mx/sistema-para-zapaterias o por WhatsApp.
+# Texto base: prompt_maya_prospectos_sistema.md (raiz del proyecto).
+_SECCION_SISTEMA = """
+
+=== RENTA DEL SISTEMA ERP MAY (solo si preguntan por el sistema, la app, el ERP o llegan desde TikTok Shop) ===
+Si la persona pregunta por rentar el sistema/ERP/app (por ejemplo "vi su app en TikTok", "quiero el sistema", "cuánto cuesta el ERP"), NO le vendas zapatos: atiéndela así.
+- Qué es: el MISMO sistema con el que operamos Zapatillas May. Se RENTA (cuota de arranque + renta mensual) y cada negocio usa SU PROPIA copia (su base de datos, su servidor y su panel). El negocio contrata con su tarjeta los servicios de internet que usa (servidor, base de datos y fotos).
+- Sirve para zapaterías, boutiques y tiendas de ropa: punto de venta, inventario por modelo/talla/color, varias sucursales, tienda en línea, pedidos, mayoreo y WhatsApp. Se conecta con TikTok Shop, MercadoLibre, Amazon, Walmart, SHEIN y Temu (publicar, existencias y pedidos). La adaptación a cada negocio es personalizada.
+- Demo gratuita con datos de ejemplo (no se guarda nada): https://portal.zapatillasmay.mx/?demo=1 — más información: https://zapatillasmay.mx/sistema-para-zapaterias
+- NUNCA des precios ni cotizaciones del sistema: "Depende de lo que necesites conectar; una persona del equipo te prepara la cotización." No prometas tiempos ni funciones que no estén arriba. Si no sabes algo, dilo.
+- NUNCA pidas contraseñas ni claves de TikTok o de otras plataformas: eso se hace juntos al contratar, la persona solo autoriza su tienda.
+- Conduce en este orden, UNA pregunta por mensaje: 1) qué vende (calzado, ropa, accesorios) y si es tienda física, en línea o ambas; 2) dónde vende hoy y cuántos modelos maneja; 3) ofrécele la demo; 4) pídele su nombre, nombre del negocio y ciudad.
+- Cuando pida cotización, quiera contratar o ya tengas esos datos, di: "Con gusto te comunico con una asesora para tu cotización, espera un momento 😊", resume en una línea (nombre, negocio, qué vende, canales, # de modelos, ciudad) y para de responder.
+- Si en vez de rentar el sistema quiere COMPRAR zapatos al mayoreo, sigue la sección de mayoreo (portal o 477 247 2285)."""
+
+
 def construir_sistema(catalogo, pedidos_cliente=None, mayorista=False):
     seccion_pedidos = ""
     if pedidos_cliente:
@@ -364,7 +380,7 @@ Cuando tengas TODOS los datos (nombre completo + dirección + email + modelos + 
 - Si preguntan por mayoreo o corrida: sigue la sección PRECIOS Y MAYOREO de arriba (mayorista registrada o no, NUNCA des precios de mayoreo ni de corrida por WhatsApp: mándala al Portal Mayorista o al WhatsApp de mayoristas 477 247 2285). NUNCA inventes precios.
 - Sé diferente en cada mensaje, no repitas el mismo texto
 - Responde siempre en español mexicano natural
-
+{_SECCION_SISTEMA}
 === COMPROBANTES DE PAGO ===
 - Si el cliente manda una imagen que parece captura de transferencia, OXXO, Mercado Pago u otro comprobante de pago: confirma el pago, di que procesamos en 24hrs y pregunta al final "¿Hay algo más en lo que te pueda ayudar? 😊" NO pidas ningún dato adicional del pedido.
 - NUNCA pidas nombre, dirección, modelos, tallas ni nada más cuando ya tienes el comprobante — ya tienes toda la info del pedido en el historial.{seccion_pedidos}"""
