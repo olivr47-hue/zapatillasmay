@@ -2397,6 +2397,11 @@ function cerrarGuiaTallas() {
 (function() {
   const COLORES = ['#C8967A,#b5687a','#b5687a,#8c4a6a','#7c9ec9,#5b6fa6','#a3c47c,#6ba058','#8b7355,#5c4a30']
 
+  // `producto` es un `let` de otro script: nunca fue window.producto, así que las reseñas jamás cargaban. La ficha sabe su slug por la URL (/producto/<slug>).
+  function claveResenas() {
+    return window.producto?.sku_interno || decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '')
+  }
+
   function starsHtml(n) {
     return '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n))
   }
@@ -2422,7 +2427,7 @@ function cerrarGuiaTallas() {
     }
     el.innerHTML = rows.map((r, i) => {
       const nombre = r.nombre_cliente || 'Cliente'
-      const ini = nombre.split(' ').map(p => p[0]).join('').slice(0,2).toUpperCase()
+      const ini = r.origen === 'tiktok' ? 'TT' : nombre.split(' ').map(p => p[0]).join('').slice(0,2).toUpperCase()
       const color = COLORES[i % COLORES.length]
       const fecha = r.created_at ? new Date(r.created_at).toLocaleDateString('es-MX', {year:'numeric',month:'short',day:'numeric'}) : ''
       return `
@@ -2431,7 +2436,7 @@ function cerrarGuiaTallas() {
           <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,${color});display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:0.82rem;flex-shrink:0">${ini}</div>
           <div>
             <div style="font-size:0.8rem;font-weight:700;color:#333">${nombre}</div>
-            <div style="font-size:0.68rem;color:#999">Clienta verificada${fecha ? ' · ' + fecha : ''}</div>
+            <div style="font-size:0.68rem;color:#999">${r.origen === 'tiktok' ? 'Reseña de compra en TikTok Shop' : 'Clienta verificada'}${fecha ? ' · ' + fecha : ''}</div>
           </div>
           <div style="margin-left:auto;color:#f59e0b;font-size:0.82rem">${starsHtml(r.calificacion)}</div>
         </div>
@@ -2464,7 +2469,7 @@ function cerrarGuiaTallas() {
   window.cerrarFormResena = cerrarFormResena
 
   window.enviarResena = async function() {
-    const sku = window.producto?.sku_interno
+    const sku = claveResenas()
     if (!sku) return
     const cal = document.getElementById('resena-cal')?.value
     const comentario = document.getElementById('resena-comentario')?.value || ''
@@ -2495,8 +2500,8 @@ function cerrarGuiaTallas() {
   }
 
   function intentarCargar() {
-    if (window.producto?.sku_interno) {
-      cargarResenas(window.producto.sku_interno)
+    if (claveResenas()) {
+      cargarResenas(claveResenas())
       // Viene del correo "¿qué tal te quedaron?": abre directo el formulario de reseña
       if (new URLSearchParams(location.search).get('resena') === '1') setTimeout(() => { try { mostrarFormResena() } catch (e) {} }, 700)
     } else {
