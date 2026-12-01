@@ -1,7 +1,8 @@
 import re
 import urllib.parse as _up
 from security import limpiar_texto
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from security import require_admin
 from database import supabase_get, supabase_post, supabase_patch
 
 router = APIRouter(prefix="/resenas", tags=["Reseñas"])
@@ -34,7 +35,7 @@ def get_resenas(sku: str):
         pid = producto[0]["id"]
         rows = supabase_get(
             f"resenas_producto?producto_id=eq.{pid}&aprobada=eq.true"
-            f"&select=id,calificacion,comentario,nombre_cliente,created_at,origen"
+            f"&select=id,calificacion,comentario,nombre_cliente,created_at,origen,imagenes"
             f"&order=created_at.desc&limit=50"
         ) or []
         # Las reseñas importadas de TikTok Shop se MUESTRAN (etiquetadas en el nombre) pero no entran al promedio ni al conteo:
@@ -130,6 +131,32 @@ def resenas_pendientes():
         return {"resenas": rows, "total": len(rows)}
     except Exception as e:
         return {"error": str(e)}
+
+
+@router.post("/admin/importar-fotos")
+def importar_fotos(datos: dict, _admin=Depends(require_admin)):
+    """Admin: guarda en nuestro almacén (Cloudinary) las fotos de reseñas importadas de TikTok Shop y las liga a la reseña.
+    Body: {"fotos": {"<id de pedido de TikTok>": ["https://…ibyteimg.com/…jpeg", …]}}. Solo se descargan URLs de la CDN de TikTok."""
+    import urllib.request
+    from storage import subir_imagen
+    salida = {}
+    for pedido, urls in (datos.get("fotos") or {}).items():
+        if not re.fullmatch(r"\d{10,24}", str(pedido)):
+            continue
+        nuevas = []
+        for u in urls or []:
+            if not re.match(r"https://[a-z0-9-]+\.ibyteimg\.com/", str(u)):
+                continue
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as r:
+                    contenido = r.read(15_000_000)
+                nuevas.append(subir_imagen(contenido, "resenas_tiktok")["url"])
+            except Exception as e:
+                print(f"[resenas] foto de {pedido} no se pudo guardar: {e}")
+        if nuevas:
+            supabase_patch(f"resenas_producto?origen=eq.tiktok&externo_id=like.{pedido}-*", {"imagenes": nuevas})
+        salida[pedido] = len(nuevas)
+    return {"ok": True, "fotos_guardadas": salida}
 
 
 @router.patch("/admin/{resena_id}/aprobar")
