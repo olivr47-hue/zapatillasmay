@@ -2441,6 +2441,7 @@ function cerrarGuiaTallas() {
           <div style="margin-left:auto;color:#f59e0b;font-size:0.82rem">${starsHtml(r.calificacion)}</div>
         </div>
         ${r.comentario ? `<p style="font-size:0.8rem;color:#555;margin:0;line-height:1.5">"${r.comentario}"</p>` : ''}
+        ${(r.imagenes && r.imagenes.length) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${r.imagenes.map(u => `<a href="${u}" target="_blank" rel="noopener"><img src="${u.replace('/upload/', '/upload/w_260,h_260,c_fill,q_auto,f_auto/')}" alt="Foto de la reseña de ${nombre}" loading="lazy" width="86" height="86" style="width:86px;height:86px;object-fit:cover;border-radius:10px;display:block"></a>`).join('')}</div>` : ''}
       </div>`
     }).join('')
   }
