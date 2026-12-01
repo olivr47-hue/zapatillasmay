@@ -304,7 +304,7 @@ def _producto_ssr_inner(sku: str, request: Request):
     _rating_data = None
     try:
         _resenas = supabase_get(
-            f"resenas_producto?producto_id=eq.{p['id']}&aprobada=eq.true&select=calificacion"
+            f"resenas_producto?producto_id=eq.{p['id']}&aprobada=eq.true&origen=eq.tienda&select=calificacion"   # solo reseñas del sitio (reglas de Google)
         )
         if _resenas and len(_resenas) >= 3:
             _vals = [float(r["calificacion"]) for r in _resenas if r.get("calificacion")]

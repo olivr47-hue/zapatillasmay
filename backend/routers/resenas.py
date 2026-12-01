@@ -27,14 +27,17 @@ def get_resenas(sku: str):
         pid = producto[0]["id"]
         rows = supabase_get(
             f"resenas_producto?producto_id=eq.{pid}&aprobada=eq.true"
-            f"&select=id,calificacion,comentario,nombre_cliente,created_at"
+            f"&select=id,calificacion,comentario,nombre_cliente,created_at,origen"
             f"&order=created_at.desc&limit=50"
         ) or []
-        if rows:
-            promedio = round(sum(float(r["calificacion"]) for r in rows) / len(rows), 1)
+        # Las reseñas importadas de TikTok Shop se MUESTRAN (etiquetadas en el nombre) pero no entran al promedio ni al conteo:
+        # solo se importaron las positivas y promediarlas inflaría la calificación.
+        propias = [r for r in rows if (r.get("origen") or "tienda") == "tienda"]
+        if propias:
+            promedio = round(sum(float(r["calificacion"]) for r in propias) / len(propias), 1)
         else:
             promedio = None
-        return {"resenas": rows, "total": len(rows), "promedio": promedio}
+        return {"resenas": rows, "total": len(propias), "promedio": promedio}
     except Exception as e:
         return {"error": str(e)}
 
@@ -152,7 +155,7 @@ def resumen_resenas():
     if cached is not None:
         return cached
     try:
-        rows = supabase_get("resenas_producto?aprobada=eq.true&select=producto_id,calificacion&limit=5000") or []
+        rows = supabase_get("resenas_producto?aprobada=eq.true&origen=eq.tienda&select=producto_id,calificacion&limit=5000") or []
         acum = {}
         for r in rows:
             a = acum.setdefault(r["producto_id"], [0, 0.0])
