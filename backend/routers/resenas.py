@@ -17,11 +17,18 @@ def _validar_calificacion(cal):
         return None
 
 
+def _producto_por_clave(clave: str):
+    """Producto por SKU interno o por slug (la ficha de la tienda sabe su slug por la URL; antes dependía de una variable global que nunca existió)."""
+    q = _up.quote(clave, safe='')
+    return (supabase_get(f"productos?sku_interno=eq.{q}&select=id&limit=1")
+            or supabase_get(f"productos?slug=eq.{q}&select=id&limit=1"))
+
+
 @router.get("/producto/{sku}")
 def get_resenas(sku: str):
     """Devuelve reseñas aprobadas de un producto."""
     try:
-        producto = supabase_get(f"productos?sku_interno=eq.{sku}&select=id&limit=1")
+        producto = _producto_por_clave(sku)
         if not producto:
             return {"resenas": [], "total": 0, "promedio": None}
         pid = producto[0]["id"]
@@ -64,7 +71,7 @@ def crear_resena(sku: str, datos: dict):
         if "@" not in email:
             return {"error": "Escribe el correo con el que hiciste tu compra."}
 
-        producto = supabase_get(f"productos?sku_interno=eq.{_up.quote(sku, safe='')}&select=id&limit=1")
+        producto = _producto_por_clave(sku)
         if not producto:
             return {"error": "Producto no encontrado."}
         pid = producto[0]["id"]
