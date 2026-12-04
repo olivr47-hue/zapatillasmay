@@ -2321,6 +2321,7 @@ window.mostrarTabFinanzas = (tab) => {
               <tr>
                 <th>Mes</th>
                 <th>Ventas</th>
+                <th>Costo zapatos</th>
                 <th>Gastos</th>
                 <th>Utilidad</th>
                 <th>Tu utilidad (corrida)</th>
@@ -2333,6 +2334,7 @@ window.mostrarTabFinanzas = (tab) => {
                 <tr>
                   <td><strong>${m.mes}</strong></td>
                   <td style="color:#E91E8C;font-weight:600">$${m.ventas.toFixed(0)}</td>
+                  <td style="color:#b45309" title="Costo de producción de los pares vendidos (costo capturado en cada producto)">$${(m.costo_real || 0).toFixed(0)}</td>
                   <td style="color:#c62828">$${m.gastos.toFixed(0)}</td>
                   <td style="color:${m.utilidad >= 0 ? '#2e7d32' : '#c62828'};font-weight:700">$${m.utilidad.toFixed(0)}${m.utilidad_externa ? `<br><span style="font-weight:400;font-size:0.65rem;color:#94a3b8" title="Utilidad de pedidos de TikTok importados: suma a la utilidad, no a las ventas">(incl. $${Math.round(m.utilidad_externa)} TikTok)</span>` : ''}</td>
                   <td style="color:#6a1b9a;font-weight:700">$${(m.tu_utilidad || 0).toFixed(0)}</td>
@@ -2351,6 +2353,10 @@ window.mostrarTabFinanzas = (tab) => {
           <div>
             <p style="font-size:0.72rem;color:#888">Total ventas 6 meses</p>
             <p style="font-weight:700;color:#E91E8C">$${estadoResultados.reduce((s,m)=>s+m.ventas,0).toFixed(0)}</p>
+          </div>
+          <div>
+            <p style="font-size:0.72rem;color:#888">Costo zapatos 6 meses</p>
+            <p style="font-weight:700;color:#b45309">$${estadoResultados.reduce((s,m)=>s+(m.costo_real||0),0).toFixed(0)}</p>
           </div>
           <div>
             <p style="font-size:0.72rem;color:#888">Total gastos 6 meses</p>

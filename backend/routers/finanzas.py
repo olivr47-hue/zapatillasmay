@@ -1028,14 +1028,15 @@ def estado_resultados(sucursal_id: str):
             for _pid in _pedidos_a_precio_sitio([p for p in pedidos if not _cuenta.get(p['id'])]):
                 _cuenta[_pid] = True   # venta de mostrador cobrada al precio del sitio (+$80)
             _tt = {p['id'] for p in pedidos if _es_tiktok(p.get('canal'), _orig.get(p.get('cliente_id')))}
-            ventas_prod = cmv = 0.0
+            ventas_prod = cmv = costo_real_total = 0.0
             _fml = {**_factor_ml(ids), **_factor_temu(ids)}
             if ids:
                 items = []
                 for _k in range(0, len(ids), 150):
                     items += supabase_get_all(f"pedido_items?pedido_id=in.({','.join(ids[_k:_k + 150])})&select=pedido_id,cantidad,variante_id,precio_unitario") or []
-                items = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) > 0 and (_cuenta.get(i.get('pedido_id')) or i.get('pedido_id') in _shein)]
-                vids = list({i['variante_id'] for i in items})
+                items_todos = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) > 0]   # TODAS las ventas del mes, para el costo real del negocio
+                items = [i for i in items_todos if (_cuenta.get(i.get('pedido_id')) or i.get('pedido_id') in _shein)]
+                vids = list({i['variante_id'] for i in items_todos})
                 vmap = {}
                 for _k in range(0, len(vids), 150):
                     for v in supabase_get(f"variantes?id=in.({','.join(vids[_k:_k + 150])})&select=id,producto_id") or []:
@@ -1045,6 +1046,8 @@ def estado_resultados(sucursal_id: str):
                 for _k in range(0, len(pids), 150):
                     for pr in supabase_get(f"productos?id=in.({','.join(pids[_k:_k + 150])})&select=id,costo,precio_corrida,precio_menudeo") or []:
                         pmap[pr['id']] = pr
+                for i in items_todos:
+                    costo_real_total += _costo_unitario(pmap.get(vmap.get(i['variante_id']), {}), "real") * int(i.get('cantidad') or 0)
                 for i in items:
                     cant = int(i.get('cantidad') or 0)
                     _pv = float(i.get('precio_unitario') or 0)
@@ -1054,7 +1057,7 @@ def estado_resultados(sucursal_id: str):
                     ventas_prod += (_neto_tiktok(_pv) if i.get('pedido_id') in _tt else _pv * _fml.get(i.get('pedido_id'), 1.0)) * cant   # TikTok: lo que deposita
                     cmv += _cu * cant
             ext = _externas_rango(_ini, _fin)   # TikTok importado: suma a las utilidades, no a las ventas
-            utilidad = ventas - gasto + ext["utilidad_real"]   # ventas − gastos (como estaba) + utilidad de lo importado de TikTok
+            utilidad = ventas - costo_real_total - gasto + ext["utilidad_real"]   # ventas − costo real de los zapatos vendidos − gastos + utilidad de lo importado de TikTok
 
             return {
                 "mes": primer_dia.strftime("%b %Y"),
@@ -1062,6 +1065,7 @@ def estado_resultados(sucursal_id: str):
                 "ventas": ventas,
                 "gastos": gasto,
                 "utilidad": utilidad,
+                "costo_real": costo_real_total,        # costo de producción de todos los pares vendidos del mes
                 "ventas_productos": ventas_prod,
                 "costo_corrida": cmv,                  # costo de la mercancía a precio de corrida
                 "tu_utilidad": ventas_prod - cmv + ext["tu_utilidad"],   # ventas de productos − precio de corrida (+ TikTok importado)
