@@ -26846,7 +26846,8 @@ window._mlVerLogCatalogoMasivo = async () => {
       return
     }
     log.innerHTML = `
-      <p style="margin:0 0 8px;font-weight:700">${d.publicados} publicado(s) · ${d.con_error} con error · de ${d.total_productos}</p>
+      <p style="margin:0 0 8px;font-weight:700">${d.publicados} publicado(s) · ${d.con_error} con error · de ${d.total_productos}${d.en_progreso ? ' · en proceso' : ' · terminó'}</p>
+      ${d.fase && (d.en_progreso || !d.total_productos) ? `<p style="margin:0 0 8px;color:#666;font-size:0.8rem">${d.fase}</p>` : ''}
       <div style="max-height:260px;overflow-y:auto">
         ${d.detalle.map(x => `
           <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:0.78rem">
@@ -27059,8 +27060,8 @@ window._mlResponderPregunta = async (id) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ texto })
     })
-    const d = await res.json()
-    if (!res.ok) throw new Error(d.detail || 'error al responder')
+    const d = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(d.detail || ('error ' + res.status + ' al responder; revisa en MercadoLibre si ya salió'))
     const card = document.getElementById(`ml-pregunta-${id}`)
     if (card) { card.style.opacity = '0.5'; card.innerHTML += '<p style="margin:8px 0 0;color:#166534;font-size:0.82rem">✓ Respondida</p>' }
     setTimeout(() => { if (card) card.remove() }, 1200)
@@ -28125,7 +28126,8 @@ window._sheinVerLogCatalogoMasivo = async () => {
       return
     }
     log.innerHTML = `
-      <p style="margin:0 0 8px;font-weight:700">${d.publicados} publicado(s) · ${d.con_error} con error · de ${d.total_productos}</p>
+      <p style="margin:0 0 8px;font-weight:700">${d.publicados} publicado(s) · ${d.con_error} con error · de ${d.total_productos}${d.en_progreso ? ' · en proceso' : ' · terminó'}</p>
+      ${d.fase && (d.en_progreso || !d.total_productos) ? `<p style="margin:0 0 8px;color:#666;font-size:0.8rem">${d.fase}</p>` : ''}
       <div style="max-height:260px;overflow-y:auto">
         ${d.detalle.map(x => `
           <div style="padding:4px 0;border-bottom:1px solid #eee;font-size:0.78rem">

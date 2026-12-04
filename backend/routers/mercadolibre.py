@@ -716,7 +716,29 @@ def responder_pregunta(pregunta_id: int, body: dict):
     texto = (body.get("texto") or "").strip()
     if not texto:
         raise HTTPException(400, "Falta el texto de la respuesta")
-    return ml_post("/answers", {"question_id": pregunta_id, "text": texto})
+    try:
+        return ml_post("/answers", {"question_id": pregunta_id, "text": texto})
+    except HTTPException as e:
+        if e.status_code < 500:
+            # ML a veces contesta 400/409 "ya respondida" cuando la respuesta sí entró (p. ej. por un doble envío)
+            if not _pregunta_ya_respondida(pregunta_id):
+                raise
+            return {"ok": True, "nota": "La respuesta ya estaba enviada en MercadoLibre"}
+        raise
+    except Exception as e:
+        # Tiempo agotado, respuesta vacía o no-JSON: ML pudo haber recibido la respuesta aunque aquí no se leyó la confirmación.
+        # Se confirma preguntándole a ML antes de decirle a la pantalla que falló.
+        if _pregunta_ya_respondida(pregunta_id):
+            return {"ok": True, "nota": "Enviada (confirmada en MercadoLibre)"}
+        raise HTTPException(502, f"No se pudo confirmar el envío a MercadoLibre: {e}")
+
+
+def _pregunta_ya_respondida(pregunta_id: int) -> bool:
+    try:
+        q = ml_get(f"/questions/{pregunta_id}")
+        return (q.get("status") == "ANSWERED") or bool(q.get("answer"))
+    except Exception:
+        return False
 
 
 @router.get("/items")
@@ -2558,7 +2580,10 @@ def publicar_producto(body: dict):
     ref_attrs: list = []   # atributos de familia de un item hermano: se copian a lo que se publique para no partir la publicacion
     if not solo_preview:
         try:
-            items_ml = _get_items_with_sku(_get_all_item_ids())
+            # La publicación masiva ya leyó todas las publicaciones de ML una vez y las manda aquí: releerlas por cada modelo tardaba minutos
+            items_ml = body.get("_items_ml")
+            if items_ml is None:
+                items_ml = _get_items_with_sku(_get_all_item_ids())
             pref_modelo = _norm_sku(producto.get("sku_interno") or "")
             hermano = None
             for it in items_ml:
@@ -2679,16 +2704,16 @@ def publicar_producto(body: dict):
 
 # ─── Publicar catálogo completo (masivo) ──────────────────────────────────────
 
-def _productos_sin_publicar() -> list:
+def _productos_sin_publicar(items=None) -> list:
     """Productos activos del ERP cuyo SKU no aparece en ninguna publicación
-    activa de MercadoLibre todavía."""
+    activa de MercadoLibre todavía. `items`: lista ya leída de ML (evita releerla)."""
     productos = supabase_get_all("productos?activo=eq.true&select=id,sku_interno,nombre,categoria,precio_menudeo")
     # Modelos de uso interno (lotes "OFERTA250", "OFERTA200", etc.) no se publican
     # en marketplaces externos, solo existen para uso interno del ERP.
     productos = [p for p in productos if not (p.get("nombre") or "").strip().lower().startswith("oferta")
                  and not (p.get("sku_interno") or "").strip().lower().startswith("oferta")]
-    all_ids   = _get_all_item_ids()
-    items     = _get_items_with_sku(all_ids)
+    if items is None:
+        items = _get_items_with_sku(_get_all_item_ids())
     publicados_norm = set()
     for it in items:
         if it["status"] not in ("active", "paused", "under_review"):
@@ -2769,13 +2794,25 @@ def _hacer_publicar_catalogo(listing_type: str, limite: int, producto_ids: list 
     -- precio/titulo editados a mano por producto en el panel antes de publicar;
     tienen prioridad sobre ajuste_tipo/ajuste_valor para ese producto."""
     producto_overrides = producto_overrides or {}
-    pendientes = _productos_sin_publicar()
+    # Se anuncia ya en el log (leer todas las publicaciones de ML tarda minutos) y se lee UNA sola vez para todo el lote
+    resumen = {"ts": time.time(), "total_productos": 0, "publicados": 0, "con_error": 0, "detalle": [], "en_progreso": True,
+               "fase": "Leyendo las publicaciones actuales de MercadoLibre..."}
+    cache_set("ml_publicar_catalogo_log", resumen, ttl=3600)
+    try:
+        items_ml = _get_items_with_sku(_get_all_item_ids())
+        pendientes = _productos_sin_publicar(items_ml)
+    except Exception as e:
+        resumen["en_progreso"] = False
+        resumen["fase"] = f"No se pudo leer MercadoLibre: {getattr(e, 'detail', e)}"
+        cache_set("ml_publicar_catalogo_log", resumen, ttl=3600)
+        return
     if producto_ids:
         ids_set = set(producto_ids)
         productos = [p for p in pendientes if p["id"] in ids_set]
     else:
         productos = pendientes[:limite]
-    resumen = {"ts": time.time(), "total_productos": len(productos), "publicados": 0, "con_error": 0, "detalle": [], "en_progreso": True}
+    resumen["total_productos"] = len(productos)
+    resumen["fase"] = "Publicando..."
     # Guardar el resumen DESPUES DE CADA PRODUCTO (no solo al final): si el
     # proceso se cae a la mitad (redeploy de Railway, reinicio, etc.) el log
     # en cache ya tiene registrado hasta donde se alcanzo a publicar -- antes
@@ -2807,6 +2844,7 @@ def _hacer_publicar_catalogo(listing_type: str, limite: int, producto_ids: list 
                 "precio_ajuste_valor": ajuste_valor,
                 "precio":  over.get("precio") or None,
                 "titulo":  over.get("titulo") or None,
+                "_items_ml": items_ml,
             })
             pub = res.get("publicados", 0)
             err = res.get("errores", 0)
@@ -2849,9 +2887,9 @@ def publicar_catalogo(body: dict, background_tasks: BackgroundTasks):
     ajuste_tipo  = (body.get("precio_ajuste_tipo") or "").strip() or None
     ajuste_valor = body.get("precio_ajuste_valor") or None
     producto_overrides = body.get("producto_overrides") or {}
-    pendientes   = len(_productos_sin_publicar())
+    # No se cuenta aquí lo pendiente: leer todas las publicaciones de ML tarda más que el tiempo límite de la petición y la pantalla marcaba error
     background_tasks.add_task(_hacer_publicar_catalogo, listing_type, limite, producto_ids, ajuste_tipo, ajuste_valor, producto_overrides)
-    return {"message": f"Publicación masiva iniciada para hasta {min(limite, pendientes)} producto(s). Consulta /ml/publicar-catalogo/log en unos minutos.", "pendientes": pendientes}
+    return {"message": "Publicación masiva iniciada. Consulta /ml/publicar-catalogo/log en unos minutos."}
 
 
 @router.get("/publicar-catalogo/log")
