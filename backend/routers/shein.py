@@ -350,7 +350,7 @@ def _seller_sku_desde_sku_code_shein(sku_code: str) -> str:
     para la siguiente corrida."""
     if not sku_code:
         return ""
-    publicados = cache_get("shein_skus_publicados")
+    publicados = _skus_cache_get()
     if publicados is None:
         if not cache_get("shein_skus_escaneando"):
             cache_set("shein_skus_escaneando", True, ttl=600)
@@ -767,7 +767,7 @@ def _color_talla_shein(g: dict):
 def _items_devolucion_shein(det: dict) -> list:
     """Cada renglón devuelto -> variante del ERP. Primero por el SKU del proveedor (cache de SKUs publicados); si no está, por el código
     del modelo (goodsSn) + color + talla que trae el detalle."""
-    mapa = cache_get("shein_skus_publicados") or []
+    mapa = _skus_cache_get() or []
     sup_por_code = {m.get("skuCode"): m.get("supplierSku") for m in mapa}
     variantes = supabase_get_all("variantes?activa=eq.true&select=id,sku,color,talla,producto_id,foto_url")
     por_sku = {_norm_sku(v["sku"]): v for v in variantes if v.get("sku")}
@@ -842,7 +842,7 @@ def _hacer_sync_devoluciones_shein(forzar: bool = False) -> dict:
             if estados.get(no) in (1, 3):      # cerrada o cancelada: no hay par que esperar
                 continue
             pendientes.append((no, bool(previa)))
-        if pendientes and cache_get("shein_skus_publicados") is None and not cache_get("shein_skus_escaneando"):
+        if pendientes and _skus_cache_get() is None and not cache_get("shein_skus_escaneando"):
             cache_set("shein_skus_escaneando", True, ttl=600)     # para poder ligar el SKU de SHEIN con el del ERP en la próxima revisión
             threading.Thread(target=_hacer_escaneo_skus_shein, daemon=True).start()
         for i in range(0, len(pendientes), 30):
@@ -1103,7 +1103,7 @@ def ordenes_diagnostico_mapeo(sku_code: str = None, goods_sn: str = None):
     """Diagnóstico de solo lectura: revisa el contenido de la caché
     skuCode->supplierSku para entender por qué un skuCode de una orden real
     no hace match contra el catálogo publicado."""
-    publicados = cache_get("shein_skus_publicados")
+    publicados = _skus_cache_get()
     if publicados is None:
         return {"cache": "fría (None) -- todavía no ha terminado de calentar"}
     resultado = {"total_en_cache": len(publicados), "muestra": publicados[:5]}
@@ -1676,15 +1676,49 @@ def _skus_shein() -> list:
     return resultado
 
 
+_SKUS_SNAP_CLAVE = "shein_skus_snapshot"
+_SKUS_SNAP_VIGENCIA = 12 * 3600   # 12 h
+
+
+def _skus_cache_set(resultado: list):
+    """Guarda la lista de SKUs publicados en memoria y en la base: escanear SHEIN tarda minutos y la memoria se pierde en cada deploy."""
+    cache_set("shein_skus_publicados", resultado, ttl=3600)
+    try:
+        valor = json.dumps({"ts": time.time(), "items": resultado})
+        if supabase_get(f"configuracion?clave=eq.{_SKUS_SNAP_CLAVE}&select=clave"):
+            supabase_patch(f"configuracion?clave=eq.{_SKUS_SNAP_CLAVE}", {"valor": valor})
+        else:
+            supabase_post("configuracion", {"clave": _SKUS_SNAP_CLAVE, "valor": valor})
+    except Exception as e:
+        print(f"[shein] no se pudo guardar la lista de SKUs en la base: {e}")
+
+
+def _skus_cache_get():
+    """Lista de SKUs publicados: de memoria, o de la última lectura guardada en la base (si tiene menos de 12 h); None si toca escanear."""
+    hit = cache_get("shein_skus_publicados")
+    if hit is not None:
+        return hit
+    try:
+        filas = supabase_get(f"configuracion?clave=eq.{_SKUS_SNAP_CLAVE}&select=valor")
+        if filas:
+            d = json.loads(filas[0]["valor"])
+            if time.time() - d["ts"] < _SKUS_SNAP_VIGENCIA:
+                cache_set("shein_skus_publicados", d["items"], ttl=3600)
+                return d["items"]
+    except Exception:
+        pass
+    return None
+
+
 def _skus_shein_cached() -> list:
     """_skus_shein() tarda varios minutos (spu-info por cada SPU historico) --
     se cachea para que el listado de "productos sin publicar" y el sync de
     inventario no tengan que recorrer todo de nuevo en cada llamada."""
-    cached = cache_get("shein_skus_publicados")
+    cached = _skus_cache_get()
     if cached is not None:
         return cached
     resultado = _skus_shein()
-    cache_set("shein_skus_publicados", resultado, ttl=3600)
+    _skus_cache_set(resultado)
     return resultado
 
 
@@ -1695,7 +1729,7 @@ def _hacer_escaneo_skus_shein():
     el mismo escaneo dos veces si el panel pregunta de nuevo antes de que termine."""
     try:
         resultado = _skus_shein()
-        cache_set("shein_skus_publicados", resultado, ttl=3600)
+        _skus_cache_set(resultado)
     finally:
         cache_set("shein_skus_escaneando", None, ttl=1)
 
@@ -1709,7 +1743,7 @@ def publicaciones():
     que ya usa la sincronización de stock. Mismo patrón de cache/background
     que /catalogo-sin-publicar: si el cache está frío, dispara el escaneo (que
     tarda varios minutos) y responde escaneando=true para que el panel reintente."""
-    publicados = cache_get("shein_skus_publicados")
+    publicados = _skus_cache_get()
     if publicados is None:
         if not cache_get("shein_skus_escaneando"):
             cache_set("shein_skus_escaneando", True, ttl=600)
@@ -1806,7 +1840,7 @@ def catalogo_sin_publicar_shein(background_tasks: BackgroundTasks):
     dispara el escaneo en background y responde de inmediato con "escaneando":true
     en vez de bloquear la request -- el escaneo completo puede tardar varios
     minutos y Railway corta las requests a los 5 min."""
-    if cache_get("shein_skus_publicados") is None:
+    if _skus_cache_get() is None:
         if not cache_get("shein_skus_escaneando"):
             cache_set("shein_skus_escaneando", True, ttl=600)
             background_tasks.add_task(_hacer_escaneo_skus_shein)
@@ -1938,10 +1972,9 @@ def publicar_catalogo_shein(body: dict, background_tasks: BackgroundTasks):
     """
     producto_ids       = body.get("producto_ids") or None
     producto_overrides = body.get("producto_overrides") or {}
-    pendientes   = len(_productos_sin_publicar_shein())
-    total = len(producto_ids) if producto_ids else pendientes
+    # No se cuenta aquí lo pendiente: si la lista de SKUs de SHEIN está fría, escanearla tarda minutos y la petición se caía con error
     background_tasks.add_task(_hacer_publicar_catalogo_shein, producto_ids, producto_overrides)
-    return {"message": f"Publicacion masiva iniciada para {total} producto(s). Consulta /shein/publicar-catalogo/log en unos minutos.", "pendientes": pendientes}
+    return {"message": "Publicacion masiva iniciada. Consulta /shein/publicar-catalogo/log en unos minutos."}
 
 
 @router.get("/publicar-catalogo/log")

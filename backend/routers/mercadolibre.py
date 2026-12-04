@@ -541,6 +541,64 @@ def _get_items_with_sku(all_ids: list) -> list:
     return items
 
 
+# ─── Lista guardada de publicaciones (para no releer todo ML cada vez) ───────────
+# Leer las miles de publicaciones de ML tarda minutos. Se guarda la última lectura (memoria + base) y las pantallas de
+# "sin publicar" / publicación masiva la usan mientras sea reciente; la sincronización de existencias la renueva sola.
+_SNAP_CLAVE = "ml_items_snapshot"
+_SNAP_VIGENCIA = 1800   # 30 min
+_snap_lock = threading.Lock()
+
+
+def _snapshot_guardar(items: list):
+    compactos = [{k: it.get(k) for k in ("item_id", "variation_id", "status", "sub_status", "seller_sku")} for it in items]
+    ts = time.time()
+    cache_set(_SNAP_CLAVE, (ts, compactos), ttl=86400)
+    try:
+        valor = json.dumps({"ts": ts, "items": compactos})
+        if supabase_get(f"configuracion?clave=eq.{_SNAP_CLAVE}&select=clave"):
+            supabase_patch(f"configuracion?clave=eq.{_SNAP_CLAVE}", {"valor": valor})
+        else:
+            supabase_post("configuracion", {"clave": _SNAP_CLAVE, "valor": valor})
+    except Exception as e:
+        print(f"[ml] no se pudo guardar la lista de publicaciones en la base: {e}")
+
+
+def _snapshot_leer():
+    """(momento, items) de la última lectura, de memoria o de la base; None si no hay."""
+    hit = cache_get(_SNAP_CLAVE)
+    if hit:
+        return hit
+    try:
+        filas = supabase_get(f"configuracion?clave=eq.{_SNAP_CLAVE}&select=valor")
+        if filas:
+            d = json.loads(filas[0]["valor"])
+            cache_set(_SNAP_CLAVE, (d["ts"], d["items"]), ttl=86400)
+            return (d["ts"], d["items"])
+    except Exception:
+        pass
+    return None
+
+
+def _snapshot_agregar(nuevos: list):
+    """Suma publicaciones recién creadas a la lista guardada (así 'sin publicar' las ve sin releer ML)."""
+    with _snap_lock:
+        snap = cache_get(_SNAP_CLAVE)
+        if not snap:
+            return
+        cache_set(_SNAP_CLAVE, (snap[0], snap[1] + nuevos), ttl=86400)
+
+
+def _items_ml(max_edad: int = _SNAP_VIGENCIA, refrescar: bool = False) -> list:
+    """Publicaciones de ML: la lista guardada si es reciente; si no, se lee todo de ML y se guarda."""
+    if not refrescar:
+        snap = _snapshot_leer()
+        if snap and time.time() - snap[0] < max_edad:
+            return snap[1]
+    items = _get_items_with_sku(_get_all_item_ids())
+    _snapshot_guardar(items)
+    return items
+
+
 # ─── Precios: que cada par deje una utilidad fija sobre la corrida ──────────────
 # Utilidad por par = precio - comisión de ML (15%) - retenciones (13%/1.16 del precio) - envío que paga el vendedor - corrida.
 _ML_COMISION = 0.15
@@ -878,6 +936,7 @@ def _hacer_sync_inner():
         all_ids   = _get_all_item_ids()
         paso = "leer el detalle de las publicaciones"
         items     = _get_items_with_sku(all_ids)
+        _snapshot_guardar(items)   # aprovecha esta lectura completa para renovar la lista guardada
         paso = "leer las existencias del ERP"
         stock_erp = _stock_erp()
         paso = "actualizar publicaciones"
@@ -2583,7 +2642,7 @@ def publicar_producto(body: dict):
             # La publicación masiva ya leyó todas las publicaciones de ML una vez y las manda aquí: releerlas por cada modelo tardaba minutos
             items_ml = body.get("_items_ml")
             if items_ml is None:
-                items_ml = _get_items_with_sku(_get_all_item_ids())
+                items_ml = _items_ml()
             pref_modelo = _norm_sku(producto.get("sku_interno") or "")
             hermano = None
             for it in items_ml:
@@ -2645,6 +2704,11 @@ def publicar_producto(body: dict):
                     "status":  "publicado",
                     "permalink": resp.get("permalink"),
                 })
+                try:   # que la lista guardada ya la cuente como publicada
+                    _snapshot_agregar([{"item_id": resp.get("id"), "variation_id": None, "status": resp.get("status") or "under_review",
+                                        "sub_status": [], "seller_sku": variante.get("sku") or ""}])
+                except Exception:
+                    pass
                 # La descripcion embebida en el payload de creacion no siempre
                 # la toma ML; se manda tambien por su endpoint dedicado.
                 descripcion_item = (producto.get("descripcion") or "").strip()[:4000]
@@ -2713,7 +2777,7 @@ def _productos_sin_publicar(items=None) -> list:
     productos = [p for p in productos if not (p.get("nombre") or "").strip().lower().startswith("oferta")
                  and not (p.get("sku_interno") or "").strip().lower().startswith("oferta")]
     if items is None:
-        items = _get_items_with_sku(_get_all_item_ids())
+        items = _items_ml()
     publicados_norm = set()
     for it in items:
         if it["status"] not in ("active", "paused", "under_review"):
@@ -2799,7 +2863,7 @@ def _hacer_publicar_catalogo(listing_type: str, limite: int, producto_ids: list 
                "fase": "Leyendo las publicaciones actuales de MercadoLibre..."}
     cache_set("ml_publicar_catalogo_log", resumen, ttl=3600)
     try:
-        items_ml = _get_items_with_sku(_get_all_item_ids())
+        items_ml = _items_ml(max_edad=600)
         pendientes = _productos_sin_publicar(items_ml)
     except Exception as e:
         resumen["en_progreso"] = False

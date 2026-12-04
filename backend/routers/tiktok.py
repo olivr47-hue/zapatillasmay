@@ -412,7 +412,7 @@ def _contexto_tienda():
 
 
 def _catalogo_tiktok(access, cipher, forzar=False):
-    """Todos los productos de TikTok (con SKUs, existencias y precios), paginado, con cache de 10 min."""
+    """Todos los productos de TikTok (con SKUs, existencias y precios), paginado, con cache de 30 min (leerlo completo son decenas de consultas a TikTok)."""
     from cache import cache_get, cache_set
     if not forzar:
         c = cache_get("tiktok_catalogo")
@@ -432,7 +432,7 @@ def _catalogo_tiktok(access, cipher, forzar=False):
         token_pag = d.get("next_page_token") or ""
         if not token_pag or paginas >= 40:
             break
-    cache_set("tiktok_catalogo", productos, ttl=600)
+    cache_set("tiktok_catalogo", productos, ttl=1800)
     return productos, None
 
 
