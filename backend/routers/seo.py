@@ -2698,8 +2698,8 @@ def feed_google_local():
     if cached is not None:
         return Response(content=cached, media_type="application/xml")
     try:
-        productos  = _sin_oferta_interna(supabase_get("productos?activo=eq.true&select=id,sku_interno,precio_menudeo,es_oferta"))
-        variantes  = supabase_get_all("variantes?activa=eq.true&select=id,producto_id,color,talla")
+        productos  = _sin_oferta_interna(supabase_get("productos?activo=eq.true&select=id,sku_interno,precio_menudeo,es_oferta,imagen_principal"))
+        variantes  = supabase_get_all("variantes?activa=eq.true&select=id,producto_id,color,talla,foto_url")
         inventario = supabase_get_all("inventario?select=variante_id,cantidad")
 
         # Stock por variante (suma todas las sucursales)
@@ -2730,7 +2730,14 @@ def feed_google_local():
             variantes_p = vars_por_producto.get(pid, [])
             if variantes_p:
                 # Una entrada por variante — mismo var_id que feed primario
+                # misma regla que google.xml: la primera variante de cada color da la foto; sin foto no se publica
+                _foto_color = {}
+                for _v in variantes_p:
+                    _foto_color.setdefault(_v.get("color", ""), _v)
                 for v in variantes_p:
+                    _vc = _foto_color.get(v.get("color", ""), v)
+                    if not ((_vc.get("foto_url") or p.get("imagen_principal") or "").strip()):
+                        continue
                     vid = v.get("id")
                     color = (v.get("color") or "").strip()
                     talla = str(v.get("talla") or "").strip()
