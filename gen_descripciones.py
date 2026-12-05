@@ -172,7 +172,7 @@ def generar(p):
         pick(BENEFICIO, seed, 4),
         pick(MARCA, seed, 5),
         cuidado(p),
-        "Garantía de 22 días tras la compra.",
+        "Garantía de 30 días tras la compra.",
     ]
     return " ".join(clean(f) for f in frases)
 
