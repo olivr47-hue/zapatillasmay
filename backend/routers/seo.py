@@ -1939,7 +1939,12 @@ def llms_full_txt():
                     ts = c.get("tallas_con_stock") or {}
                     if ts:
                         cols.append(f"{c.get('color')}: " + ", ".join(f"{str(t).replace('_', '.')}({q})" for t, q in sorted(ts.items(), key=lambda kv: str(kv[0]))))
-                datos.append("colores y tallas disponibles: " + ("; ".join(cols) if cols else "agotado por ahora"))
+                if cols:
+                    datos.append("colores y tallas disponibles: " + "; ".join(cols))
+                else:
+                    _cn = ", ".join(str(c.get("color")) for c in (it.get("colores") or []) if c.get("color"))
+                    _td = it.get("tallas_disponibles") or []
+                    datos.append((f"colores: {_cn}; " if _cn else "") + ("tallas con existencia: " + ", ".join(str(t).replace("_", ".") for t in _td) if _td else "agotado por ahora"))
                 lineas.append(f"- [{it.get('nombre')}]({it.get('url')}) — " + " · ".join(datos))
             lineas.append("")
         contenido = "\n".join(lineas)

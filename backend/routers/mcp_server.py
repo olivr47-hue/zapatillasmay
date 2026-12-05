@@ -342,7 +342,7 @@ def _tool_tacones_por_altura(args):
             h = float(it.get("altura_tacon_cm"))
         except Exception:
             continue
-        if mn - 0.01 <= h <= mx + 0.01 and any((c.get("tallas_con_stock") or {}) for c in (it.get("colores") or [])):
+        if mn - 0.01 <= h <= mx + 0.01 and bool(it.get("tallas_disponibles")):
             res.append((h, it))
     if not res:
         return "No hay modelos con esa altura disponibles ahora."
