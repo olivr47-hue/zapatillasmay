@@ -132,6 +132,18 @@ def supabase_delete(tabla):
         raise Exception(f"HTTP {e.code}: {error_body}")
 
 def inventario_ajustar(variante_id, sucursal_id, delta, crear=False):
+    """Ajusta el inventario y limpia la caché de existencias (antes tardaba hasta 10 min en verse en el panel)."""
+    try:
+        return _inventario_ajustar_base(variante_id, sucursal_id, delta, crear)
+    finally:
+        try:
+            from cache import cache_invalidate_prefix
+            cache_invalidate_prefix("inventario")
+        except Exception:
+            pass
+
+
+def _inventario_ajustar_base(variante_id, sucursal_id, delta, crear=False):
     """Suma `delta` (negativo = descontar) al inventario de una variante en una sucursal de forma
     ATÓMICA, usando la función SQL public.ajustar_inventario (bloquea la fila). Antes cada venta
     leía la cantidad, restaba en Python y escribía: dos ventas simultáneas se pisaban y el stock
