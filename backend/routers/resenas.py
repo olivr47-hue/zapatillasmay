@@ -180,6 +180,27 @@ def eliminar_resena(resena_id: str):
         return {"error": str(e)}
 
 
+# ── Reseñas destacadas de toda la tienda (respaldo cuando un modelo aún no tiene) ──
+@router.get("/destacadas")
+def resenas_destacadas():
+    from cache import cache_get, cache_set
+    c = cache_get("resenas_destacadas")
+    if c is not None:
+        return c
+    try:
+        rows = supabase_get(
+            "resenas_producto?aprobada=eq.true&calificacion=gte.4&select=calificacion,comentario,nombre_cliente,origen,created_at,producto_id"
+            "&order=created_at.desc&limit=200") or []
+        buenas = [r for r in rows if len((r.get("comentario") or "").strip()) >= 40][:4]
+        for r in buenas:
+            r.pop("producto_id", None)
+        out = {"resenas": buenas}
+        cache_set("resenas_destacadas", out, ttl=1800)
+        return out
+    except Exception as e:
+        return {"resenas": []}
+
+
 # ── Resumen de estrellas por producto (para las tarjetas del catálogo) ─────────
 @router.get("/resumen")
 def resumen_resenas():
