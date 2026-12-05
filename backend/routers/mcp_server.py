@@ -20,7 +20,7 @@ from cache import cache_get, cache_set, TTL_ESTATICO
 router = APIRouter(tags=["MCP"])
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "zapatillasmay", "version": "1.0.0"}
+SERVER_INFO = {"name": "zapatillasmay", "version": "1.1.0"}
 
 # ─── Definición de herramientas ─────────────────────────────────────────────
 
@@ -71,6 +71,44 @@ TOOLS = [
             "Devuelve información general de Zapatillas May: a qué se dedica, ubicación, "
             "cómo comprar, envíos y datos de contacto. No requiere parámetros."
         ),
+        "inputSchema": {"type": "object", "properties": {}}
+    },
+    {
+        "name": "resenas_producto",
+        "description": (
+            "Reseñas reales de clientas de un modelo (por SKU o nombre): calificación promedio, número de reseñas "
+            "y comentarios recientes, incluyendo las verificadas de TikTok Shop. Sin parámetro, devuelve los modelos "
+            "mejor calificados de la tienda. Úsala para recomendar con prueba social."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"sku_o_nombre": {"type": "string", "description": "Opcional. SKU (ej: M-BOT-0345) o nombre del modelo."}}
+        }
+    },
+    {
+        "name": "tacones_por_altura",
+        "description": (
+            "Lista modelos con tacón de una altura dada en centímetros (ej. 8, 10) o dentro de un rango. "
+            "Úsala para '¿tienen tacones de 10 cm?'."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "altura_min_cm": {"type": "number", "description": "Altura mínima en cm."},
+                "altura_max_cm": {"type": "number", "description": "Altura máxima en cm (opcional, por defecto igual a la mínima)."},
+                "limite": {"type": "integer", "description": "Máximo de resultados (default 10)."}
+            },
+            "required": ["altura_min_cm"]
+        }
+    },
+    {
+        "name": "envios_pagos_devoluciones",
+        "description": "Costos y tiempos de envío, envío gratis, métodos de pago, devoluciones y tallas de Zapatillas May. No requiere parámetros.",
+        "inputSchema": {"type": "object", "properties": {}}
+    },
+    {
+        "name": "guias_de_compra",
+        "description": "Lista las guías de compra del sitio (tacón de 8 vs 10 cm, botas o botines, cómo elegir talla, mayoreo en León, etc.) con su enlace. No requiere parámetros.",
         "inputSchema": {"type": "object", "properties": {}}
     },
 ]
@@ -231,11 +269,112 @@ def _tool_info_negocio(args):
     )
 
 
+def _catalogo():
+    try:
+        from routers.seo import _feed_productos
+        return _feed_productos()
+    except Exception:
+        return []
+
+
+def _resenas_todas():
+    """Reseñas aprobadas (tienda + TikTok Shop) agrupadas por producto_id. Caché 30 min."""
+    from cache import cache_get, cache_set
+    c = cache_get("mcp_resenas")
+    if c is not None:
+        return c
+    from database import supabase_get_all
+    filas = supabase_get_all("resenas_producto?aprobada=eq.true&select=producto_id,calificacion,comentario,nombre_cliente,origen,created_at") or []
+    por = {}
+    for r in filas:
+        por.setdefault(r.get("producto_id"), []).append(r)
+    cache_set("mcp_resenas", por, ttl=1800)
+    return por
+
+
+def _tool_resenas_producto(args):
+    q = (args.get("sku_o_nombre") or "").strip().lower()
+    por = _resenas_todas()
+    prods = _catalogo()
+    def resumen(it):
+        rs = por.get(it.get("id")) or []
+        vals = [float(r["calificacion"]) for r in rs if r.get("calificacion")]
+        return rs, (sum(vals) / len(vals) if vals else 0), len(vals)
+    if not q:
+        rank = []
+        for it in prods:
+            rs, prom, n = resumen(it)
+            if n >= 3:
+                rank.append((prom, n, it))
+        rank.sort(key=lambda x: (-x[0], -x[1]))
+        if not rank:
+            return "Aún no hay modelos con suficientes reseñas."
+        return "Modelos mejor calificados por clientas (reseñas de la tienda y de TikTok Shop):\n" + "\n".join(
+            f"• {it['nombre']} — {prom:.1f}/5 ({n} reseñas) — {it.get('url')}" for prom, n, it in rank[:10])
+    it = next((x for x in prods if q == str(x.get("sku") or "").lower()), None) or \
+         next((x for x in prods if q in str(x.get("nombre") or "").lower()), None)
+    if not it:
+        return "No encontré ese modelo."
+    rs, prom, n = resumen(it)
+    if not n:
+        return f"{it['nombre']}: todavía sin reseñas."
+    rs = sorted(rs, key=lambda r: r.get("created_at") or "", reverse=True)
+    l = [f"{it['nombre']}: {prom:.1f}/5 con {n} reseñas de clientas (tienda en línea y TikTok Shop).", ""]
+    for r in rs[:5]:
+        c = (r.get("comentario") or "").strip().replace("\n", " ")[:220]
+        if c:
+            org = "TikTok Shop" if r.get("origen") == "tiktok" else "Tienda en línea"
+            l.append(f"• {r.get('calificacion')}/5 ({org}): {c}")
+    l.append(f"\nVer modelo: {it.get('url')}")
+    return "\n".join(l)
+
+
+def _tool_tacones_por_altura(args):
+    try:
+        mn = float(args.get("altura_min_cm"))
+        mx = float(args.get("altura_max_cm") or mn)
+    except Exception:
+        return "Indica la altura en centímetros."
+    lim = int(args.get("limite") or 10)
+    res = []
+    for it in _catalogo():
+        try:
+            h = float(it.get("altura_tacon_cm"))
+        except Exception:
+            continue
+        if mn - 0.01 <= h <= mx + 0.01 and any((c.get("tallas_con_stock") or {}) for c in (it.get("colores") or [])):
+            res.append((h, it))
+    if not res:
+        return "No hay modelos con esa altura disponibles ahora."
+    res.sort(key=lambda x: x[0])
+    return "\n".join(f"• {it['nombre']} — tacón {h:g} cm — ${int((it.get('precios_mxn') or {}).get('menudeo') or 0)} MXN — {it.get('url')}" for h, it in res[:lim])
+
+
+def _tool_envios_pagos_devoluciones(args):
+    return (
+        "Envíos: a todo México por paquetería en 1-3 días hábiles. $99 MXN 1 par · $150 MXN 2 pares · $199 MXN 3 o más pares. "
+        "Envío gratis en pedidos de $1,299 MXN o más.\n"
+        "Pagos: tarjeta de crédito/débito, SPEI, OXXO, MercadoPago. Pago seguro; no se guarda información de tarjeta.\n"
+        "Devoluciones: aceptadas en los primeros 30 días. https://zapatillasmay.mx/politica-de-devoluciones\n"
+        "Tallas: mexicanas (22 a 27 en la mayoría de los modelos). https://zapatillasmay.mx/tabla-tallas\n"
+        "Descuento: desde 3 pares, $60 MXN menos por par en el carrito."
+    )
+
+
+def _tool_guias_de_compra(args):
+    from routers.seo import _GUIAS_LLMS
+    return "\n".join(f"• {t}: https://zapatillasmay.mx/{s}" for s, t in _GUIAS_LLMS)
+
+
 TOOL_FUNCS = {
     "buscar_productos": _tool_buscar_productos,
     "consultar_producto": _tool_consultar_producto,
     "precios_mayoreo": _tool_precios_mayoreo,
     "info_negocio": _tool_info_negocio,
+    "resenas_producto": _tool_resenas_producto,
+    "tacones_por_altura": _tool_tacones_por_altura,
+    "envios_pagos_devoluciones": _tool_envios_pagos_devoluciones,
+    "guias_de_compra": _tool_guias_de_compra,
 }
 
 
@@ -330,3 +469,18 @@ def mcp_info():
         "uso": "Envía peticiones JSON-RPC por POST a esta misma URL.",
         "herramientas": [t["name"] for t in TOOLS],
     }
+
+
+@router.get("/.well-known/mcp.json")
+def mcp_server_card():
+    from fastapi.responses import JSONResponse
+    return JSONResponse({
+        "name": "Zapatillas May",
+        "description": "Catálogo, stock, reseñas y datos de Zapatillas May (fábrica de calzado femenino en León, Guanajuato, desde 1996). Solo lectura, sin autenticación.",
+        "version": SERVER_INFO["version"],
+        "protocolVersion": PROTOCOL_VERSION,
+        "endpoint": "https://zapatillasmay.mx/mcp",
+        "transport": "streamable-http",
+        "authentication": "none",
+        "tools": [{"name": t["name"], "description": t["description"]} for t in TOOLS],
+    }, headers={"Cache-Control": "public, max-age=3600"})

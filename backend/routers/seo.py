@@ -1720,6 +1720,27 @@ def robots():
     )
 
 
+def _feed_productos() -> list:
+    """Productos del feed (ya con colores, tallas con stock, precios, altura de tacón). Usa la misma caché de feed.json: no consulta la base de más."""
+    try:
+        r = feed_json()
+        return (json.loads(r.body).get("productos")) or []
+    except Exception:
+        return []
+
+
+_GUIAS_LLMS = [
+    ("guia-tacones-8-vs-10-cm", "Tacones de 8 cm o de 10 cm: cuál elegir"),
+    ("guia-tacon-aguja-o-bloque", "Tacón de aguja o de bloque: diferencias y cuándo usar cada uno"),
+    ("guia-botas-o-botines", "Botas o botines: cuál elegir según tu estilo y clima"),
+    ("guia-sandalias-segun-ocasion", "Sandalias según la ocasión"),
+    ("guia-flats-como-elegir", "Flats: cómo elegirlos"),
+    ("guia-plataformas-como-elegir", "Plataformas: cómo elegirlas"),
+    ("guia-como-elegir-tu-talla", "Cómo elegir tu talla de calzado"),
+    ("guia-comprar-calzado-mayoreo-leon", "Cómo comprar calzado al mayoreo en León, Guanajuato"),
+]
+
+
 @router.get("/llms.txt")
 def llms_txt():
     """Índice para agentes de IA (estándar llms.txt)."""
@@ -1727,22 +1748,32 @@ def llms_txt():
     if cached is not None:
         return Response(content=cached, media_type="text/plain; charset=utf-8")
     try:
-        categorias = sorted(set(
-            p.get("categoria", "") for p in supabase_get("productos?activo=eq.true&select=categoria")
-            if p.get("categoria")
-        ))
-        total = supabase_get("productos?activo=eq.true&select=id")
-        n = len(total) if isinstance(total, list) else 0
+        from routers.mcp_server import TOOLS as _MCP_TOOLS
+        prods = _feed_productos()
+        n = len(prods) or len(supabase_get("productos?activo=eq.true&select=id") or [])
+        por_cat: dict = {}
+        for it in prods:
+            por_cat[(it.get("categoria") or "").lower()] = por_cat.get((it.get("categoria") or "").lower(), 0) + 1
+        colores = sorted({(c.get("color") or "").strip().lower() for it in prods for c in (it.get("colores") or []) if c.get("color")})
+        precios = [float((it.get("precios_mxn") or {}).get("menudeo") or 0) for it in prods if (it.get("precios_mxn") or {}).get("menudeo")]
+        rango = f"${int(min(precios))} a ${int(max(precios))} MXN" if precios else ""
 
         lineas = [
             "# Zapatillas May",
             "",
-            "> Tienda de calzado femenino de moda fabricado en León, Guanajuato, México. "
-            "Venta a menudeo (descuento automático desde 3 pares) y mayoreo en el Portal de Mayoristas. "
+            "> Fábrica de calzado femenino de moda en León, Guanajuato, México (fabricando desde 1996). "
+            "Venta a menudeo en línea (descuento automático desde 3 pares) y mayoreo en el Portal de Mayoristas. "
             "Tacones, sandalias, botas, botines, flats, plataformas y más. Envíos a todo México. "
             "Mayoreo para zapaterías y revendedoras: mínimo 6 pares, con registro gratuito en el Portal de Mayoristas.",
             "",
-            f"Catálogo con {n} modelos activos, siempre actualizado desde el inventario en tiempo real.",
+            f"Catálogo con {n} modelos activos" + (f" (menudeo de {rango})" if rango else "") + ", actualizado desde el inventario en tiempo real. "
+            "Cada modelo tiene su ficha con colores, tallas disponibles, altura de tacón, material y fotos.",
+            "",
+            "## Cómo usar este sitio con IA (empieza aquí)",
+            "- Para **recomendar modelos o responder disponibilidad**: usa el servidor MCP (abajo) o el catálogo completo en texto: [llms-full.txt](https://zapatillasmay.mx/llms-full.txt).",
+            "- Para **datos estructurados** (JSON con colores, tallas con stock, precios, imágenes): [feed.json](https://zapatillasmay.mx/feed.json).",
+            "- Para **comprar**: lleva a la persona a la ficha del modelo (`https://zapatillasmay.mx/producto/<SKU>`), donde elige color y talla y paga en línea.",
+            "- Los precios cambian con el inventario y las ofertas: confirma siempre en la ficha o con el MCP antes de dar un precio como definitivo.",
             "",
             "## Acceso de agentes de IA (MCP)",
             "",
@@ -1750,16 +1781,18 @@ def llms_txt():
             "consulten el catálogo, stock y datos del negocio en tiempo real, sin scraping.",
             "",
             "- **Punto de conexión MCP:** https://zapatillasmay.mx/mcp",
-            "- **Protocolo:** JSON-RPC 2.0 sobre HTTP. No requiere autenticación (solo información pública).",
+            "- **Descripción del servidor (server card):** https://zapatillasmay.mx/.well-known/mcp.json",
+            "- **Protocolo:** JSON-RPC 2.0 sobre HTTP (Streamable HTTP). No requiere autenticación (solo información pública, solo lectura).",
             "",
             "### Herramientas MCP disponibles",
-            "- `buscar_productos`: busca calzado por nombre, categoría o características. Devuelve precios y enlaces.",
-            "- `consultar_producto`: detalle de un modelo con colores, tallas y stock en tiempo real.",
-            "- `precios_mayoreo`: explica los descuentos automáticos por volumen.",
-            "- `info_negocio`: datos del negocio, ubicación, envíos y cómo comprar.",
+        ]
+        for t in _MCP_TOOLS:
+            lineas.append(f"- `{t['name']}`: {t['description'].split('. ')[0].rstrip('.')}.")
+        lineas += [
             "",
             "## Catálogo y datos",
-            "- [Feed de productos (JSON)](https://zapatillasmay.mx/feed.json): catálogo completo con nombre, precios (menudeo y mayoreo), categoría, tallas, **colores disponibles** e imágenes por color.",
+            "- [Catálogo completo en texto (llms-full.txt)](https://zapatillasmay.mx/llms-full.txt): un renglón por modelo con SKU, categoría, precio, altura de tacón, material, colores y tallas con existencia.",
+            "- [Feed de productos (JSON)](https://zapatillasmay.mx/feed.json): catálogo completo con nombre, precios, categoría, tallas, **colores disponibles** e imágenes por color.",
             "- [Sitemap](https://zapatillasmay.mx/sitemap.xml): todas las URLs del sitio.",
             "",
             "## Categorías",
@@ -1769,9 +1802,26 @@ def llms_txt():
             "botines": "botines", "flats": "flats", "plataformas": "plataformas",
             "tenis": "tenis", "nina": "nina", "accesorios": "accesorios"
         }
-        for cat in categorias:
-            slug = _CAT_SLUG.get(cat.lower(), cat.lower())
-            lineas.append(f"- [{cat.capitalize()}](https://zapatillasmay.mx/{slug})")
+        for cat in sorted(c for c in por_cat if c):
+            slug = _CAT_SLUG.get(cat, cat)
+            lineas.append(f"- [{cat.capitalize()}](https://zapatillasmay.mx/{slug}): {por_cat[cat]} modelos")
+        # Páginas por altura de tacón (salen del dato altura_tacon de cada modelo)
+        try:
+            alts = _alturas_paginas() or {}
+        except Exception:
+            alts = {}
+        if alts:
+            lineas += ["", "## Tacones por altura"]
+            for slug in sorted(alts, key=lambda k: str(k)):
+                info = alts[slug] if isinstance(alts[slug], dict) else {}
+                nombre = info.get("titulo") or info.get("h1") or str(slug).replace("-", " ").capitalize()
+                lineas.append(f"- [{nombre}](https://zapatillasmay.mx/{slug})")
+        lineas += ["", "## Guías de compra (útiles para responder dudas)"]
+        for slug, titulo in _GUIAS_LLMS:
+            lineas.append(f"- [{titulo}](https://zapatillasmay.mx/{slug})")
+        lineas.append("- [Índice de guías](https://zapatillasmay.mx/guias)")
+        if colores:
+            lineas += ["", "## Colores que se manejan", ", ".join(colores[:60]) + "."]
         lineas += [
             "",
             "## Mayoreo para zapaterías y revendedoras (fábrica en León, Guanajuato)",
@@ -1803,12 +1853,22 @@ def llms_txt():
             "- Tarjeta de crédito/débito, SPEI, OXXO, MercadoPago.",
             "- Pago 100% seguro. No se guarda información de tarjeta.",
             "",
+            "## Tallas",
+            "- Tallas mexicanas (en cm, de la 22 a la 27 en la mayoría de los modelos; cada ficha indica las tallas con existencia).",
+            "- [Tabla de tallas](https://zapatillasmay.mx/tabla-tallas) · [Cómo elegir tu talla](https://zapatillasmay.mx/guia-como-elegir-tu-talla)",
+            "",
+            "## Preguntas frecuentes",
+            "- **¿Son de fábrica propia?** Sí: se fabrican en León, Guanajuato, y se venden directo.",
+            "- **¿Mandan a todo México?** Sí, por paquetería en 1 a 3 días hábiles.",
+            "- **¿Cuándo hay descuento por cantidad?** Desde 3 pares en el sitio ($60 menos por par). Mayoreo formal desde 6 pares en el Portal de Mayoristas.",
+            "- **¿Cómo sé si hay mi talla?** La ficha de cada modelo muestra solo las tallas con existencia por color; el MCP y llms-full.txt también.",
+            "- **¿Puedo pagar en efectivo?** Sí, con ficha de pago en OXXO, o por transferencia SPEI.",
+            "",
             "## Qué pueden hacer los agentes de IA",
-            "- Buscar y recomendar modelos del catálogo.",
+            "- Buscar y recomendar modelos del catálogo (por categoría, color, talla, altura de tacón o precio).",
             "- Consultar disponibilidad (color, talla, pares en stock) en tiempo real.",
-            "- Explicar precios de mayoreo, envíos y cómo comprar.",
+            "- Explicar precios por volumen, envíos, devoluciones y cómo comprar.",
             "- Dirigir al cliente a la página del producto para completar la compra.",
-            "- Responder preguntas sobre tallas: [Tabla de tallas](https://zapatillasmay.mx/tabla-tallas)",
             "",
             "## Información",
             "- [Cómo comprar a mayoreo](https://zapatillasmay.mx/mayoreo)",
@@ -1816,14 +1876,74 @@ def llms_txt():
             "- [Envíos](https://zapatillasmay.mx/envios)",
             "- [Nosotros](https://zapatillasmay.mx/nosotros)",
             "- [Cómo comprar paso a paso](https://zapatillasmay.mx/como-comprar)",
+            "- [Contacto](https://zapatillasmay.mx/contacto)",
             "",
             "## Contacto",
             "- Sitio: https://zapatillasmay.mx",
-            "- WhatsApp disponible en el sitio para consultas y pedidos.",
-            "- Fabricante: León, Guanajuato, México.",
+            "- WhatsApp: +52 1 479 224 4560 · Correo: contacto@zapatillasmay.mx",
+            "- Tienda y fábrica: Cuautla 211, Col. Killian, León, Guanajuato, México.",
         ]
         contenido = "\n".join(lineas) + "\n"
         cache_set("seo_llms", contenido, ttl=TTL_FEEDS)
+        return Response(content=contenido, media_type="text/plain; charset=utf-8",
+                        headers={"Cache-Control": "public, max-age=600, s-maxage=600"})
+    except Exception as e:
+        return Response(content=str(e), status_code=500)
+
+
+@router.get("/llms-full.txt")
+def llms_full_txt():
+    """Catálogo completo en texto plano para agentes de IA: un renglón por modelo con lo que se necesita para recomendar y responder disponibilidad."""
+    cached = cache_get("seo_llms_full")
+    if cached is not None:
+        return Response(content=cached, media_type="text/plain; charset=utf-8")
+    try:
+        prods = _feed_productos()
+        if not prods:
+            return Response(content="Catálogo no disponible por el momento.", status_code=503, media_type="text/plain; charset=utf-8")
+        por_cat: dict = {}
+        for it in prods:
+            por_cat.setdefault((it.get("categoria") or "otros").lower(), []).append(it)
+        try:
+            from routers.mcp_server import _resenas_todas
+            _rv = _resenas_todas()
+        except Exception:
+            _rv = {}
+        lineas = [
+            "# Zapatillas May: catálogo completo",
+            "",
+            "> Calzado femenino fabricado en León, Guanajuato, México. Precios en MXN de menudeo del sitio; desde 3 pares $60 menos por par en el carrito. "
+            "Mayoreo (6+ pares) solo en https://portal.zapatillasmay.mx. Envíos a todo México. Índice general: https://zapatillasmay.mx/llms.txt",
+            "",
+            f"Total: {len(prods)} modelos. Las tallas listadas son las que tienen existencia hoy; entre paréntesis, pares disponibles.",
+            "",
+        ]
+        for cat in sorted(por_cat):
+            lineas += [f"## {cat.capitalize()} ({len(por_cat[cat])} modelos)", ""]
+            for it in sorted(por_cat[cat], key=lambda x: str(x.get("nombre") or "")):
+                pr = (it.get("precios_mxn") or {}).get("menudeo")
+                datos = []
+                if it.get("sku"):
+                    datos.append(f"SKU {it['sku']}")
+                if pr:
+                    datos.append(f"${int(pr)} MXN" + (" (oferta)" if it.get("es_oferta") else ""))
+                if it.get("altura_tacon_cm"):
+                    datos.append(f"tacón {it['altura_tacon_cm']} cm" + (f" {it['tipo_tacon']}" if it.get("tipo_tacon") else ""))
+                if it.get("material"):
+                    datos.append(f"material: {it['material']}")
+                _vs = [float(r["calificacion"]) for r in (_rv.get(it.get("id")) or []) if r.get("calificacion")]
+                if _vs:
+                    datos.append(f"calificación {sum(_vs)/len(_vs):.1f}/5 ({len(_vs)} reseñas de clientas, tienda y TikTok Shop)")
+                cols = []
+                for c in (it.get("colores") or []):
+                    ts = c.get("tallas_con_stock") or {}
+                    if ts:
+                        cols.append(f"{c.get('color')}: " + ", ".join(f"{str(t).replace('_', '.')}({q})" for t, q in sorted(ts.items(), key=lambda kv: str(kv[0]))))
+                datos.append("colores y tallas disponibles: " + ("; ".join(cols) if cols else "agotado por ahora"))
+                lineas.append(f"- [{it.get('nombre')}]({it.get('url')}) — " + " · ".join(datos))
+            lineas.append("")
+        contenido = "\n".join(lineas)
+        cache_set("seo_llms_full", contenido, ttl=TTL_FEEDS)
         return Response(content=contenido, media_type="text/plain; charset=utf-8",
                         headers={"Cache-Control": "public, max-age=600, s-maxage=600"})
     except Exception as e:
@@ -1938,6 +2058,8 @@ def feed_json():
                 "descripcion": (p.get("descripcion") or "").strip(),
                 "categoria": p.get("categoria"),
                 "material":  p.get("material"),
+                "altura_tacon_cm": p.get("altura_tacon"),
+                "tipo_tacon": p.get("tipo_tacon"),
                 "tallas_disponibles": tallas_final,
                 "colores":   colores_list,
                 "precios_mxn": precios,

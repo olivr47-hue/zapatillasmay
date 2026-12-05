@@ -53,6 +53,8 @@
     { "source": "/sitemap.xml",    "destination": "https://zapatillasmay-production.up.railway.app/sitemap.xml" },
     { "source": "/robots.txt",     "destination": "https://zapatillasmay-production.up.railway.app/robots.txt" },
     { "source": "/llms.txt",       "destination": "https://zapatillasmay-production.up.railway.app/llms.txt" },
+    { "source": "/llms-full.txt",  "destination": "https://zapatillasmay-production.up.railway.app/llms-full.txt" },
+    { "source": "/.well-known/mcp.json", "destination": "https://zapatillasmay-production.up.railway.app/.well-known/mcp.json" },
     { "source": "/feed.json",      "destination": "https://zapatillasmay-production.up.railway.app/feed.json" },
     { "source": "/feed/google.xml",       "destination": "https://zapatillasmay-production.up.railway.app/feed/google.xml" },
     { "source": "/feed/google-local.xml", "destination": "https://zapatillasmay-production.up.railway.app/feed/google-local.xml" },
