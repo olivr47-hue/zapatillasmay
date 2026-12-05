@@ -86,7 +86,7 @@ _PUBLICAS = [(m, _re.compile(r)) for m, r in (
     ("GET",  r"/sucursales/?"), ("GET", r"/sucursales/[^/]+"),
     ("POST", r"/carrito-abandonado/guardar"), ("GET", r"/carrito-abandonado/recuperar/[^/]+"),
     ("GET",  r"/resenas/producto/[^/]+"), ("POST", r"/resenas/producto/[^/]+"),
-    ("GET",  r"/resenas/resumen"),
+    ("GET",  r"/resenas/resumen"), ("GET",  r"/resenas/destacadas"),
     ("POST", r"/referidos/validar"),
     ("POST", r"/pinterest/event"),
     ("GET",  r"/seo/(producto|pagina)/[^/]+"), ("GET", r"/seo/config"),
