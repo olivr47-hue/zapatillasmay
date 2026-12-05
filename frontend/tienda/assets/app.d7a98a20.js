@@ -2932,7 +2932,7 @@ function zmBuscar(texto, productos, coloresPorProducto, tieneTalla) {
       if (_filtros && _filtros.tallas && _filtros.tallas.length === 1) q.push('talla=' + encodeURIComponent(_filtros.tallas[0]))
       if (_filtros && _filtros.colores && _filtros.colores.length === 1) {
         const k = _filtros.colores[0]
-        q.push('color=' + encodeURIComponent((_colorMeta[k] && _colorMeta[k].display) || k))
+        if (!(_colorMeta[k] && _colorMeta[k].familia)) q.push('color=' + encodeURIComponent((_colorMeta[k] && _colorMeta[k].display) || k))
       }
       return q.length ? '?' + q.join('&') : ''
     } catch (e) { return '' }
@@ -3054,6 +3054,35 @@ let _idxTallas = {}, _idxColores = {}, _invMapF = {}, _colorMeta = {}
 
 function _normColor(c){ return c.trim().toLowerCase().replace(/\s+/g,' ') }
 
+// Familias de color para el filtro: los nombres de fábrica (NEGRO NAPA, Maquilaje charol, Nutria beige...) se agrupan en pocos tonos base.
+// Solo afecta al filtro; la ficha y el punto de venta siguen usando el nombre original de cada variante.
+const _FAMILIAS_COLOR = [
+  { n: 'Negro', hex: '#1c1c1c' }, { n: 'Blanco', hex: '#f4f1ee' }, { n: 'Nude y beige', hex: '#e2c3a6' },
+  { n: 'Café', hex: '#7a5238' }, { n: 'Dorado', hex: '#d4af37' }, { n: 'Plateado', hex: '#c3c6ca' },
+  { n: 'Rojo y vino', hex: '#a3202f' }, { n: 'Rosa', hex: '#e8a0b4' }, { n: 'Azul', hex: '#2f5fa6' },
+  { n: 'Verde', hex: '#4a7c3f' }, { n: 'Morado', hex: '#9a86c9' }, { n: 'Naranja', hex: '#e8793a' },
+  { n: 'Combinados', hex: 'linear-gradient(135deg,#1c1c1c 50%,#f4f1ee 50%)' }, { n: 'Otros', hex: '#bdb5ae' }
+]
+function _familiaColor(c) {
+  const t = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+  let f
+  if (t.indexOf('/') > -1) f = 'Combinados'
+  else if (/oro rosa|^rosa/.test(t)) f = 'Rosa'
+  else if (/^negro/.test(t)) f = 'Negro'
+  else if (/^blanco/.test(t)) f = 'Blanco'
+  else if (/^(oro|dorado|ambar)/.test(t)) f = 'Dorado'
+  else if (/^(plata|plateado|inox)/.test(t)) f = 'Plateado'
+  else if (/^(rojo|vino)/.test(t)) f = 'Rojo y vino'
+  else if (/^azul|^cobalto/.test(t)) f = 'Azul'
+  else if (/^verde/.test(t)) f = 'Verde'
+  else if (/^lavanda/.test(t)) f = 'Morado'
+  else if (/^tang/.test(t)) f = 'Naranja'
+  else if (/^(nude|beige|maquil|neutro|arenilla|ice|miga|frappe|capuchino|latte)/.test(t)) f = 'Nude y beige'
+  else if (/^(cafe|moka|madera|marron|camel|cogn|miel|carey|nutria|ocre|chocolate|vaca)/.test(t)) f = 'Café'
+  else f = 'Otros'
+  return _FAMILIAS_COLOR.find(x => x.n === f)
+}
+
 function _construirIndicesFiltro() {
   _invMapF = {}
   inventario.forEach(i => { _invMapF[i.variante_id] = i.cantidad || 0 })
@@ -3067,10 +3096,11 @@ function _construirIndicesFiltro() {
       _idxTallas[pid].add(String(v.talla))
     }
     if (v.color) {
-      const key = _normColor(v.color)
+      const fam = _familiaColor(v.color)
+      const key = _normColor(fam.n)
       if (!_idxColores[pid]) _idxColores[pid] = new Set()
       _idxColores[pid].add(key)
-      if (!_colorMeta[key]) _colorMeta[key] = { display: v.color.trim(), hex: v.color_hex || '#ccc' }
+      if (!_colorMeta[key]) _colorMeta[key] = { display: fam.n, hex: fam.hex, familia: true }
     }
   })
 }
@@ -3203,7 +3233,8 @@ function _construirChipsFiltro() {
   // Colores presentes (deduplicados case-insensitive)
   const keysSet = new Set()
   _filtroBase.forEach(p => { const cs=_idxColores[p.id]; if(cs) cs.forEach(k=>keysSet.add(k)) })
-  const colores = [...keysSet].sort((a,b)=> _colorMeta[a].display.localeCompare(_colorMeta[b].display))
+  const _ordenFam = _FAMILIAS_COLOR.map(x => _normColor(x.n))
+  const colores = [...keysSet].sort((a,b)=> _ordenFam.indexOf(a) - _ordenFam.indexOf(b))
   const fcColor = document.getElementById('fc-color')
   fcColor.innerHTML = colores.map(k => {
     const m = _colorMeta[k]
