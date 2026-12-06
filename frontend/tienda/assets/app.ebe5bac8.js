@@ -1378,6 +1378,8 @@ cargarConfigSEO()
         mostrarOfertas()
       } else if (_path === '/buen-fin') {
         mostrarBuenFin()
+      } else if (_hash === '#favoritos') {
+        mostrarFavoritos(true)
       } else if (_hash.startsWith('#categoria/')) {
         filtrarCategoria(_hash.replace('#categoria/', ''))
       } else if (_path === '/tabla-tallas') {
@@ -1530,6 +1532,7 @@ cargarConfigSEO()
           ${etiquetaNovedad(p)}
           ${p.es_oferta ? '<span class="product-badge badge-sale">Oferta</span>' : ''}
           ${_stockBajo ? `<span class="badge-stock">¡Últimos ${_stockTotal} pares!</span>` : ''}
+          ${p.id ? `<button type="button" class="fav-btn${zmFavs().includes(p.id) ? ' on' : ''}" data-fav="${p.id}" aria-pressed="${zmFavs().includes(p.id)}" aria-label="Guardar en favoritos" onclick="zmFavToggle(event,'${p.id}')"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.6 2.7 10.5C1.6 6.8 3.7 4 6.6 4c2 0 3.9 1 5.4 3 1.5-2 3.4-3 5.4-3 2.9 0 5 2.8 3.9 6.5C20 15.6 12 20.5 12 20.5z"/></svg></button>` : ''}
         </div>
         <div class="product-colors">
           ${colores.slice(0,5).map(c => {
@@ -2954,6 +2957,45 @@ function zmBuscar(texto, productos, coloresPorProducto, tieneTalla) {
     mostrarConFiltros(productos.filter(p => p.activo), 'Todo el <em>catálogo</em>', '', '/#catalogo')
   }
 
+  // Favoritos: se guardan en este navegador (sin cuenta). Lista de ids de modelo en localStorage.
+  function zmFavs() {
+    try { const a = JSON.parse(localStorage.getItem('zm_favs') || '[]'); return Array.isArray(a) ? a : [] } catch (e) { return [] }
+  }
+  function zmFavActualizar() {
+    const f = zmFavs()
+    document.querySelectorAll('.fav-btn[data-fav]').forEach(b => {
+      const on = f.includes(b.dataset.fav)
+      b.classList.toggle('on', on)
+      b.setAttribute('aria-pressed', on ? 'true' : 'false')
+      b.setAttribute('aria-label', on ? 'Quitar de favoritos' : 'Guardar en favoritos')
+    })
+    const n = document.getElementById('fav-count')
+    if (n) { n.textContent = f.length; n.style.display = f.length ? '' : 'none' }
+  }
+  function zmFavToggle(ev, id) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation() }
+    let f = zmFavs()
+    const estaba = f.includes(id)
+    f = estaba ? f.filter(x => x !== id) : [id, ...f]
+    try { localStorage.setItem('zm_favs', JSON.stringify(f.slice(0, 200))) } catch (e) {}
+    zmFavActualizar()
+    try { if (!estaba && window.fbq) fbq('track', 'AddToWishlist', { content_ids: [id], content_type: 'product_group' }) } catch (e) {}
+    // dentro de la vista de favoritos, quitar un modelo lo saca de la lista al momento
+    if (estaba && location.hash === '#favoritos') mostrarFavoritos(true)
+  }
+  function mostrarFavoritos(sinPush) {
+    if (_enPausa(mostrarFavoritos, arguments)) return
+    const f = zmFavs()
+    const lista = productos.filter(p => p.activo && f.includes(p.id)).sort((a, b) => f.indexOf(a.id) - f.indexOf(b.id))
+    mostrarConFiltros(lista, 'Mis <em>favoritos</em>', '', sinPush === true ? '' : '/#favoritos')
+    document.title = 'Mis favoritos | Zapatillas May'
+    const g = document.getElementById('products-grid')
+    if (!lista.length) {
+      const msg = '<div style="grid-column:1/-1;text-align:center;padding:48px 16px;color:#8B6A54"><p style="font-size:1.05rem;margin:0 0 8px">Aún no tienes favoritos</p><p style="font-size:0.9rem;margin:0 0 16px">Toca el corazón en un modelo para guardarlo aquí.</p><a href="/catalogo" style="display:inline-block;background:#2A1A0E;color:#fff;padding:10px 22px;border-radius:100px;text-decoration:none;font-size:0.9rem">Ver catálogo</a></div>'
+      if (g) g.innerHTML = msg
+    }
+  }
+
   function mostrarOfertas() {
     if (_enPausa(mostrarOfertas, arguments)) return
     mostrarConFiltros(productos.filter(p => p.es_oferta && p.activo), '<em>Ofertas</em> especiales', '', '/ofertas')
@@ -3426,3 +3468,5 @@ function _aplicarRefPendiente() {
 
 // build 2026-11-29: nuevo hash (el anterior quedo con un 404 en cache de Cloudflare)
 window.__zmBuild = '2026-11-29'
+
+;(function(){ if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", zmFavActualizar); else zmFavActualizar() })()

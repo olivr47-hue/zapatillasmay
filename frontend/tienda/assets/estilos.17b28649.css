@@ -2438,3 +2438,11 @@
 
 /* Menú móvil: deja espacio al final para que la barra inferior no tape las últimas opciones */
 @media (max-width:768px){ #mobile-menu-panel { padding-bottom: 110px !important; } }
+
+/* Favoritos: corazon en la esquina de la foto de cada tarjeta */
+.fav-btn { position: absolute; top: 8px; right: 8px; z-index: 3; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.92); color: #8B6A54; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 1px 4px rgba(42,26,14,0.15); transition: transform .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+.fav-btn svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.fav-btn:hover { transform: scale(1.08); }
+.fav-btn.on { color: #c2415d; }
+.fav-btn.on svg { fill: currentColor; }
+.fav-btn:focus-visible { outline: 2px solid #2A1A0E; outline-offset: 2px; }

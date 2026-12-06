@@ -145,6 +145,14 @@ def _producto_ssr_inner(sku: str, request: Request):
         except Exception:
             datos = None
     if not datos:
+        # Direcciones que se corrigieron (errores de dedo): 301 a la nueva para no perder lo ya indexado o compartido.
+        try:
+            _rd = supabase_get(f"slug_redirecciones?slug_viejo=eq.{urllib.parse.quote(sku, safe='')}&select=slug_nuevo&limit=1")
+        except Exception:
+            _rd = None
+        if _rd and _rd[0].get("slug_nuevo"):
+            _q = str(request.url.query)
+            return RedirectResponse(url=f"https://zapatillasmay.mx/producto/{_rd[0]['slug_nuevo']}" + (f"?{_q}" if _q else ""), status_code=301)
         return RedirectResponse(url="https://zapatillasmay.mx/", status_code=302)
 
     p = datos[0]
