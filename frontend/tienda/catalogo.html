@@ -455,6 +455,7 @@ if (!window.fbq){
           <div class="catalogo-info">
             ${c.temporada ? `<div class="catalogo-temporada">${c.temporada}</div>` : ''}
             <div class="catalogo-nombre">${c.nombre}</div>
+            ${_fechaCatalogo(c) ? `<div style="font-size:0.8125rem;color:#8B6A54;margin:2px 0 8px">Actualizado el ${_fechaCatalogo(c)}</div>` : ''}
             <button class="btn-ver">Ver catálogo →</button>
             <button class="btn-ver" style="margin-top:8px;background:transparent;color:var(--pink);border:1px solid var(--pink)" onclick="event.stopPropagation();descargarCatalogoPDF(${i}, this)">📥 Descargar PDF</button>
           </div>
@@ -712,6 +713,13 @@ if (!window.fbq){
 
   // ── DESCARGAR PDF ─────────────────────────────────────────
 
+  // Fecha en que se armó el catálogo con lo que había en existencia ("7 de diciembre de 2026"); si el catálogo es manual y no la trae, vacío.
+  function _fechaCatalogo(c) {
+    const d = c && (c.auto_at || '') ? new Date(c.auto_at) : null
+    if (!d || isNaN(d)) return ''
+    return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' })
+  }
+
   // Descarga el PDF de un catálogo desde la lista (sin tener que abrirlo): carga sus páginas, arma el PDF y cierra el visor
   async function descargarCatalogoPDF(i, btn) {
     const c = (window._listaCatalogos || [])[i]
@@ -779,8 +787,22 @@ if (!window.fbq){
 
       validas.forEach((img, i) => _addImgContain(img, i === 0))
 
+      // Fecha en cada página: el PDF se guarda y se manda por WhatsApp, y semanas después nadie sabe si los modelos siguen disponibles
+      const _cat = (window._listaCatalogos || []).find(x => x.id === _catalogoActual?.id) || _catalogoActual
+      const _hoy = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City' })
+      const _fecha = _fechaCatalogo(_cat) || _hoy
+      const _sello = `Catálogo actualizado el ${_fecha} · Modelos sujetos a existencia: consulta disponibilidad actual en zapatillasmay.mx/catalogo`
+      const _n = pdf.getNumberOfPages()
+      for (let k = 1; k <= _n; k++) {
+        pdf.setPage(k)
+        pdf.setFontSize(6.5)
+        pdf.setTextColor(139, 106, 84)
+        pdf.text(_sello, pdfW / 2, pdfH - 1.6, { align: 'center' })
+      }
+
       const nombreArchivo = (_catalogoActual?.nombre || 'catalogo').replace(/[^a-zA-Z0-9_\-áéíóúñÁÉÍÓÚÑ ]/g, '').trim() || 'catalogo'
-      pdf.save(`${nombreArchivo}.pdf`)
+      const _iso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' })
+      pdf.save(`${nombreArchivo} - ${_iso}.pdf`)
     } catch(e) {
       console.error('Error generando PDF:', e)
       alert('Error al generar el PDF: ' + e.message)
