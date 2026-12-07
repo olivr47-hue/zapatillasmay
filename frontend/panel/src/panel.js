@@ -31426,12 +31426,21 @@ window.agregarTallaACorridaCarrito = async (idsKey, productoId, color, precioPor
 
 window.eliminarCorridaCarrito = async (idsStr) => {
   const ids = idsStr.split(',').filter(Boolean)
+  const delGrupo = (window._carritoActivo.items || []).filter(i => ids.includes(i.id))
+  const apartados = delGrupo.filter(i => i.reservado).length
+  if (apartados && !confirm(`Esta corrida tiene ${apartados} par(es) APARTADO(S): se liberan y regresan al inventario. ¿Quitar la corrida completa?`)) return
   try {
+    let fallo = 0, ultimoError = ''
+    const quitados = []
     for (const id of ids) {
-      await fetch(API + '/pedidos/' + window._carritoActivo.pedidoId + '/items/' + id, { method: 'DELETE' })
+      const it = delGrupo.find(i => i.id === id)
+      const r = await fetch(API + '/pedidos/' + window._carritoActivo.pedidoId + '/items/' + id + (it?.reservado ? '?forzar=true' : ''), { method: 'DELETE' })
+      if (r.ok) quitados.push(id)
+      else { fallo++; const e = await r.json().catch(() => ({})); ultimoError = e.error || r.status }
     }
+    if (fallo) alert(`No se pudieron quitar ${fallo} par(es) de la corrida: ${ultimoError}`)
     const nuevoTotal = window._carritoActivo.items
-      .filter(i => !ids.includes(i.id))
+      .filter(i => !quitados.includes(i.id))
       .reduce((s, i) => s + (i.cantidad * i.precio_unitario), 0)
     await fetch(API + '/pedidos/' + window._carritoActivo.pedidoId, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
