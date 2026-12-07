@@ -7,19 +7,28 @@ const _codigoModelo = (nombre) => {
 }
 
 // Un renglón por modelo y color (con su foto)
-window.catalogoItemsDeCategoria = (cat, productos, variantes, precioFn) => {
+// `inventario` (lista de /inventario/slim: variante_id + cantidad): si se manda, solo entran los colores con al menos un par en existencia,
+// para no ofrecer por WhatsApp modelos que ya no se pueden surtir. Sin inventario (o vacío) no se filtra.
+window.catalogoItemsDeCategoria = (cat, productos, variantes, precioFn, inventario) => {
   const items = []
+  const filtra = Array.isArray(inventario) && inventario.length > 0
+  const stock = {}
+  if (filtra) inventario.forEach(i => { stock[i.variante_id] = (stock[i.variante_id] || 0) + (parseFloat(i.cantidad) || 0) })
   productos.filter(p => p.categoria === cat && p.activo !== false).forEach(p => {
     const codigo = _codigoModelo(p.nombre)
     const vistos = new Set()
-    variantes.filter(v => v.producto_id === p.id && v.activa !== false).forEach(v => {
+    const vars = variantes.filter(v => v.producto_id === p.id && v.activa !== false)
+    vars.forEach(v => {
       const color = (v.color || '').trim().toUpperCase()
       if (!color || vistos.has(color)) return
+      if (filtra && !vars.some(x => (x.color || '').trim().toUpperCase() === color && (stock[x.id] || 0) > 0)) return
       vistos.add(color)
       const imgUrl = v.foto_url || p.imagen_principal
       if (imgUrl) items.push({ sku: codigo, color, imgUrl, precio: precioFn ? precioFn(p) : null })
     })
-    if (!vistos.size && p.imagen_principal) items.push({ sku: codigo, color: 'ÚNICO', imgUrl: p.imagen_principal, precio: precioFn ? precioFn(p) : null })
+    const sinColores = !vars.some(v => (v.color || '').trim())
+    const hayStock = !filtra || vars.some(v => (stock[v.id] || 0) > 0)
+    if (!vistos.size && sinColores && hayStock && p.imagen_principal) items.push({ sku: codigo, color: 'ÚNICO', imgUrl: p.imagen_principal, precio: precioFn ? precioFn(p) : null })
   })
   return items
 }

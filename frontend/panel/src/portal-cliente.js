@@ -1721,7 +1721,7 @@ function renderCatalogosDescarga(el) {
   el.innerHTML = `
     <div style="margin-bottom:24px">
       <h1 style="font-size:1.4rem;font-weight:800;color:var(--pc-text);margin:0 0 4px">📥 Catálogos</h1>
-      <p style="font-size:0.83rem;color:var(--pc-muted);margin:0">Descarga un PDF con fotos de todos los modelos activos por categoría, listo para compartir con tus clientes.</p>
+      <p style="font-size:0.83rem;color:var(--pc-muted);margin:0">Descarga un PDF con fotos de los modelos que hay en existencia por categoría, listo para compartir con tus clientes.</p>
     </div>
 
     <div class="pc-card" style="margin-bottom:18px">
@@ -1764,7 +1764,14 @@ function renderCatalogosDescarga(el) {
 
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px">
       ${PC_CATEGORIAS_CATALOGO.map(([id, icon, label]) => {
-        const total = pc.productos.filter(p => p.categoria === id && p.activo !== false).length
+        // Solo cuentan los modelos con al menos un par en existencia (es lo que trae el PDF)
+        const _invCat = Array.isArray(pc.inventario) && pc.inventario.length > 0
+        const _conStockCat = new Set()
+        if (_invCat) {
+          const _s = {}; pc.inventario.forEach(i => { _s[i.variante_id] = (_s[i.variante_id] || 0) + (parseFloat(i.cantidad) || 0) })
+          pc.variantes.forEach(v => { if (v.activa !== false && (_s[v.id] || 0) > 0) _conStockCat.add(v.producto_id) })
+        }
+        const total = pc.productos.filter(p => p.categoria === id && p.activo !== false && (!_invCat || _conStockCat.has(p.id))).length
         return `
         <div id="pc-cat-card-${id}" class="pc-card" style="text-align:center;padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;transition:border-color 0.15s,transform 0.15s"
           onmouseover="this.style.borderColor='#E91E8C';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='var(--pc-border)';this.style.transform='translateY(0)'">
@@ -3647,6 +3654,13 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
       return m ? m[1].toUpperCase() : (nombre || '').trim().split(/\s+/)[0]?.toUpperCase() || 'S/C'
     }
 
+    // Solo lo que hay en existencia: un color sin un solo par ya no entra al catálogo (si no, se ofrecen modelos que ya no se pueden surtir).
+    // Si por algún motivo el inventario no cargó, no se filtra para no dejar el PDF vacío.
+    const _invOk = Array.isArray(pc.inventario) && pc.inventario.length > 0
+    const _stockVar = {}
+    if (_invOk) pc.inventario.forEach(i => { _stockVar[i.variante_id] = (_stockVar[i.variante_id] || 0) + (parseFloat(i.cantidad) || 0) })
+    const _colorConStock = (pid, color) => !_invOk || variantes.some(v => v.producto_id === pid && v.activa !== false && (v.color || '').trim().toUpperCase() === color && (_stockVar[v.id] || 0) > 0)
+
     const items = []
     productos.forEach(p => {
       const codigo = _codigoModelo(p.nombre)
@@ -3655,18 +3669,22 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
 
       productVars.forEach(v => {
         if (!v.color || colorsSeen.has(v.color.trim().toUpperCase())) return
+        if (!_colorConStock(p.id, v.color.trim().toUpperCase())) return
         colorsSeen.add(v.color.trim().toUpperCase())
         const imgUrl = v.foto_url || p.imagen_principal
         if (imgUrl) items.push({ sku: codigo, color: v.color.trim().toUpperCase(), imgUrl, precio: pcPrecioCatalogo(p, cfg) })
       })
 
-      if (colorsSeen.size === 0 && p.imagen_principal) {
+      // Modelo sin colores capturados: entra como "ÚNICO" solo si tiene algún par en existencia
+      const _sinColores = !productVars.some(v => v.color)
+      const _algunStock = !_invOk || productVars.some(v => (_stockVar[v.id] || 0) > 0)
+      if (colorsSeen.size === 0 && _sinColores && _algunStock && p.imagen_principal) {
         items.push({ sku: codigo, color: 'ÚNICO', imgUrl: p.imagen_principal, precio: pcPrecioCatalogo(p, cfg) })
       }
     })
 
     if (!items.length) {
-      if (msg) msg.textContent = `Sin fotos disponibles para ${label}`
+      if (msg) msg.textContent = `Sin modelos con existencia en ${label}`
       setTimeout(() => { if (msg) msg.style.display = 'none' }, 3000)
       btns.forEach(b => b.disabled = false)
       return

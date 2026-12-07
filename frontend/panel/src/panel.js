@@ -20342,12 +20342,14 @@ window.mostrarCatalogosChat = async (telefono) => {
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove() })
   try {
     if (!window._variantesCache || !window._productosCache || Date.now() - (window._lpCacheT || 0) > 120000) {
-      const [rp, rv] = await Promise.all([fetch(API + '/productos/'), fetch(API + '/variantes/')])
-      window._productosCache = await rp.json(); window._variantesCache = await rv.json(); window._lpCacheT = Date.now()
+      const [rp, rv, ri] = await Promise.all([fetch(API + '/productos/'), fetch(API + '/variantes/'), fetch(API + '/inventario/slim')])
+      window._productosCache = await rp.json(); window._variantesCache = await rv.json()
+      try { window._invCatCache = await ri.json() } catch (e) { window._invCatCache = null }
+      window._lpCacheT = Date.now()
     }
     const productos = window._productosCache || [], variantes = window._variantesCache || []
     const cont = document.getElementById('cp-categorias'); if (!cont) return
-    const cats = CATEGORIAS.map(c => ({ ...c, n: window.catalogoItemsDeCategoria(c.value, productos, variantes, null).length })).filter(c => c.n > 0)
+    const cats = CATEGORIAS.map(c => ({ ...c, n: window.catalogoItemsDeCategoria(c.value, productos, variantes, null, window._invCatCache).length })).filter(c => c.n > 0)
     cont.innerHTML = cats.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">${cats.map(c => `
         <button class="btn btn-secondary" style="text-align:left;padding:10px 12px" onclick="generarCatalogoChat('${_ja(telefono)}','${c.value}','${_ja(c.label)}')">
           <b style="font-size:0.88rem">${_e(c.label)}</b><br><span style="font-size:0.72rem;color:#888">${c.n} fotos</span></button>`).join('')}</div>`
@@ -20384,8 +20386,8 @@ window.generarCatalogoChat = async (telefono, cat, label) => {
     if (modo === 'mayoreo3') return parseFloat(p.precio_mayoreo3) || Math.max(0, base - 30)
     return parseFloat(p.precio_mayoreo6) || Math.max(0, base - 70)
   }
-  const items = window.catalogoItemsDeCategoria(cat, productos, variantes, precioFn)
-  if (!items.length) { est.innerHTML = '<p style="color:#c62828;font-size:0.85rem">Esa categoría no tiene fotos.</p>'; return }
+  const items = window.catalogoItemsDeCategoria(cat, productos, variantes, precioFn, window._invCatCache)
+  if (!items.length) { est.innerHTML = '<p style="color:#c62828;font-size:0.85rem">Esa categoría no tiene modelos con existencia.</p>'; return }
   document.querySelectorAll('#cp-categorias button').forEach(b => { b.disabled = true })
   est.innerHTML = `<p style="font-size:0.85rem;color:#555">⏳ Armando el catálogo (${items.length} fotos)... No cierres esta ventana.</p>`
   try {
@@ -25280,12 +25282,14 @@ window.descargarCatalogoPorCategoria = async function(cat, label) {
   if (msg) { msg.style.display = 'block'; msg.textContent = `⏳ Cargando productos de ${label}...` }
 
   try {
-    const [resP, resV] = await Promise.all([
+    const [resP, resV, resI] = await Promise.all([
       fetch(API + `/productos/?categoria=eq.${cat}&activo=eq.true&order=nombre.asc`),
-      fetch(API + '/variantes/')
+      fetch(API + '/variantes/'),
+      fetch(API + '/inventario/slim')
     ])
     const productos = await resP.json()
     const variantes = await resV.json()
+    let _invSlim = null; try { _invSlim = await resI.json() } catch (e) {}
 
     if (!productos.length) {
       if (msg) msg.textContent = `Sin productos activos en ${label}`
@@ -25300,36 +25304,11 @@ window.descargarCatalogoPorCategoria = async function(cat, label) {
       return m ? m[1].toUpperCase() : (nombre || '').trim().split(/\s+/)[0]?.toUpperCase() || 'S/C';
     };
 
-    const items = [];
-    productos.forEach(p => {
-      const codigo = _codigoModelo(p.nombre);
-      const productVars = variantes.filter(v => v.producto_id === p.id && v.activa !== false);
-      const colorsSeen = new Set();
-
-      productVars.forEach(v => {
-        if (!v.color || colorsSeen.has(v.color.trim().toUpperCase())) return;
-        colorsSeen.add(v.color.trim().toUpperCase());
-        const imgUrl = v.foto_url || p.imagen_principal;
-        if (imgUrl) {
-          items.push({
-            sku: codigo,
-            color: v.color.trim().toUpperCase(),
-            imgUrl: imgUrl
-          });
-        }
-      });
-
-      if (colorsSeen.size === 0 && p.imagen_principal) {
-        items.push({
-          sku: codigo,
-          color: 'ÚNICO',
-          imgUrl: p.imagen_principal
-        });
-      }
-    });
+    // Solo colores con existencia (misma regla que el catálogo de Conversaciones y el del portal)
+    const items = window.catalogoItemsDeCategoria(cat, productos.map(p => ({ ...p, categoria: cat })), variantes, null, _invSlim);
 
     if (!items.length) {
-      if (msg) msg.textContent = `Sin fotos disponibles para ${label}`
+      if (msg) msg.textContent = `Sin modelos con existencia en ${label}`
       setTimeout(() => { if (msg) msg.style.display = 'none' }, 3000)
       btns.forEach(b => b.disabled = false)
       return
