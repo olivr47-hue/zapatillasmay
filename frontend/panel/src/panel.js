@@ -12183,7 +12183,7 @@ window.mostrarFormPedido = async () => {
     const resSucursales = await fetch(API + '/sucursales/')
     const sucursales = await resSucursales.json()
     const resProductos = await fetch(API + '/productos/')
-    const productos = await resProductos.json()
+    const productos = window._ofertaPlana(await resProductos.json())
     const resVariantes = await fetch(API + '/variantes/')
     const variantes = await resVariantes.json()
     window._variantesCache = variantes
@@ -12776,7 +12776,7 @@ window.activarEdicionPedido = async (pedidoId) => {
   // Cargar variantes, productos e inventario para el buscador
   const [resVariantes, resProductos, resInv, resEnvioCfg] = await Promise.all([
     fetch(API + '/variantes/').then(r => r.json()),
-    fetch(API + '/productos/').then(r => r.json()),
+    fetch(API + '/productos/').then(r => r.json()).then(window._ofertaPlana),
     fetch(API + '/inventario/').then(r => r.json()).catch(() => []),
     fetch(API + '/config/envio').then(r => r.json()).catch(() => null)
   ])
@@ -13546,6 +13546,13 @@ window.confirmarPedidoAdmin = async (id) => {
     alert('Error conectando con el servidor')
   }
 }
+// Un producto "Es oferta (sin descuento adicional)" se vende SIEMPRE a su precio de oferta: ni corrida ni mayoreo 3+/6+ lo bajan más.
+window._ofertaPlana = (lista) => {
+  if (Array.isArray(lista)) lista.forEach(p => {
+    if (p && p.es_oferta) { const m = parseFloat(p.precio_menudeo) || 0; p.precio_mayoreo3 = m; p.precio_mayoreo6 = m; p.precio_corrida = m }
+  })
+  return lista
+}
 window.recalcularTotal = () => {
   const items = window._pedidoItems || []
   const totalPares = items.reduce((sum, i) => sum + i.cantidad, 0)
@@ -13574,7 +13581,7 @@ async function cargarPOS() {
 
   try {
     const [productos, variantes, sucursales, clientes, inventario] = await Promise.all([
-      fetch(API + '/productos/').then(r => r.json()),
+      fetch(API + '/productos/').then(r => r.json()).then(window._ofertaPlana),
       fetch(API + '/variantes/').then(r => r.json()),
       fetch(API + '/sucursales/').then(r => r.json()),
       fetch(API + '/clientes/').then(r => r.json()),
@@ -14365,7 +14372,7 @@ if (modalAnterior) modalAnterior.remove()
   if (!window._posData) {
     try {
       const [productos, variantes, inventario] = await Promise.all([
-        fetch(API + '/productos/').then(r => r.json()),
+        fetch(API + '/productos/').then(r => r.json()).then(window._ofertaPlana),
         fetch(API + '/variantes/').then(r => r.json()),
         fetch(API + '/inventario/?ligero=true&fresh=true').then(r => r.json())
       ])
@@ -30214,7 +30221,7 @@ window.abrirCarrito = async (pedidoId) => {
       fetch(API + '/pedidos/' + pedidoId).then(r => r.json()),
       fetch(API + '/pedidos/' + pedidoId + '/items').then(r => r.json()),
       fetch(API + '/variantes/?activa=eq.true').then(r => r.json()),
-      fetch(API + '/productos/').then(r => r.json()),
+      fetch(API + '/productos/').then(r => r.json()).then(window._ofertaPlana),
       fetch(API + '/inventario/?ligero=true').then(r => r.json()).catch(() => []),
       fetch(API + '/config/envio').then(r => r.json()).catch(() => null)
     ])
