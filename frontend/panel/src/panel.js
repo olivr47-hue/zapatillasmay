@@ -30373,12 +30373,11 @@ function renderCarritoAbierto(p) {
         <button class="btn btn-secondary" style="background:#ffebee;border:1px solid #ef9a9a;color:#c62828;font-weight:600" onclick="mostrarCambiosCarrito()">
           ↔ Cambios
         </button>
-        <button class="btn btn-secondary" onclick="generarCotizacionCarrito('${pedidoId}')">
-          📄 Cotización PDF
-        </button>
-        <button class="btn btn-secondary" onclick="generarCotizacionTicketCarrito('${pedidoId}')">
-          🧾 Cotización ticket 80 mm
-        </button>
+        <select class="btn btn-secondary" style="cursor:pointer" title="Cotización" onchange="const v=this.value; this.selectedIndex=0; if(v==='pdf') generarCotizacionCarrito('${pedidoId}'); else if(v==='ticket') generarCotizacionTicketCarrito('${pedidoId}')">
+          <option value="">📋 Cotización ▾</option>
+          <option value="pdf">📄 PDF (hoja carta)</option>
+          <option value="ticket">🧾 Ticket 80 mm</option>
+        </select>
         <button class="btn btn-secondary" onclick="enviarResumenCarrito('${pedidoId}')">
           📧 Enviar resumen
         </button>
