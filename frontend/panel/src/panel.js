@@ -16578,7 +16578,19 @@ window.imprimirTicketPOS = async (pedidoId, total, totalPares, formaPago) => {
   // el usuario" y bloquea el pop-up en silencio -- sin error visible, solo
   // deja de aparecer el ticket. Por eso dejó de imprimirse solo al cerrar
   // una venta (había que ir a Pedidos y reimprimir a mano).
-  const ticket = window.open('', '_blank', 'width=400,height=600')
+  // Si el clic del cajero ya "caducó" (típico al cobrar con la terminal: se espera a que el cliente pase la tarjeta y pasa más de unos
+  // segundos), el navegador bloquea window.open en silencio y el ticket no salía. En ese caso se imprime desde un marco oculto,
+  // que no es una ventana emergente y por eso no se bloquea.
+  let ticket = null
+  if (navigator.userActivation && !navigator.userActivation.isActive) {
+    const marco = document.createElement('iframe')
+    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+    document.body.appendChild(marco)
+    ticket = { document: marco.contentDocument, close: () => marco.remove() }
+    setTimeout(() => { try { marco.remove() } catch (e) {} }, 120000)
+  } else {
+    ticket = window.open('', '_blank', 'width=400,height=600')
+  }
   if (!ticket) {
     alert('El navegador bloqueó la ventana del ticket (pop-up). Permite las ventanas emergentes para este sitio, o reimprímelo desde Pedidos.')
     return
