@@ -16983,10 +16983,85 @@ window.generarPDFPedido = async (pedidoId) => {
   ventana.document.close()
 }
 
+// Cotización en ticket de 80 mm (papel térmico): mismo formato del ticket de venta, pero titulado COTIZACIÓN, con vigencia y sin pago.
+window.generarCotizacionTicketCarrito = async (pedidoId) => {
+  const ticket = window.open('', '_blank', 'width=400,height=600')   // antes del await: si no, el navegador lo bloquea como pop-up
+  if (!ticket) { alert('El navegador bloqueó la ventana del ticket (pop-up). Permite las ventanas emergentes para este sitio.'); return }
+  const data = await fetch(API + '/pedidos/' + pedidoId).then(r => r.json()).catch(() => null)
+  if (!data || !data.length) { ticket.close(); return }
+  const pedido = data[0]
+  const items = (pedido.pedido_items || []).filter(i => (i.cantidad || 0) > 0)
+  const cliente = pedido.clientes || {}
+  const nombreCli = cliente.nombre || pedido.nombre_cliente || 'General'
+  const fecha = new Date().toLocaleString('es-MX')
+  const vence = new Date(Date.now() + 7 * 86400000).toLocaleDateString('es-MX')
+  const envio = parseFloat(pedido.costo_envio) || 0
+  const extra = parseFloat(pedido.cargo_extra) || 0
+  const sub = items.reduce((t, i) => t + (parseFloat(i.cantidad) || 0) * (parseFloat(i.precio_unitario) || 0), 0)
+  const total = sub + envio + extra
+  const totalPares = items.reduce((t, i) => t + (parseInt(i.cantidad) || 0), 0)
+  // Corridas: una línea por modelo+color; pares sueltos: una por modelo+color+talla (igual que el ticket de venta)
+  const agrupar = (lista, porTalla) => {
+    const g = {}
+    lista.forEach(it => {
+      const v = it.variantes || {}, p = v.productos || {}
+      const nombre = String(p.nombre || it.nombre || '—').split(' ')[0]
+      const color = v.color || it.color || ''
+      const talla = porTalla ? (v.talla || it.talla || '') : ''
+      const k = nombre + '|' + color + '|' + talla
+      if (!g[k]) g[k] = { nombre, color, talla, precio: parseFloat(it.precio_unitario) || 0, cantidad: 0, subtotal: 0 }
+      g[k].cantidad += parseInt(it.cantidad) || 0
+      g[k].subtotal += (parseInt(it.cantidad) || 0) * (parseFloat(it.precio_unitario) || 0)
+    })
+    return Object.values(g).sort((a, b) => (a.nombre + a.color + a.talla).localeCompare(b.nombre + b.color + b.talla, 'es', { numeric: true }))
+  }
+  const fila = (g, corrida) => `<tr>
+    <td style="width:24px;text-align:right;padding-right:4px">${g.cantidad}</td>
+    <td>${_e(g.nombre)}<br><span style="font-size:10px">${_e(g.color)}${corrida ? ' · CORRIDA' : (g.talla ? ' · T' + _e(g.talla) : '')}</span></td>
+    <td style="text-align:right;padding-right:4px">$${g.precio.toFixed(2)}</td>
+    <td style="text-align:right;font-weight:bold">$${g.subtotal.toFixed(2)}</td></tr>`
+  ticket.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cotización</title>
+    <style>
+      * { margin:0; padding:0; box-sizing:border-box; }
+      body { font-family:'Courier New',monospace; font-size:12px; font-weight:bold; width:72mm; padding:3mm; color:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .center { text-align:center; } .divider { border-top:1px dashed #000; margin:6px 0; }
+      .row { display:flex; justify-content:space-between; margin-bottom:2px; }
+      .total-row { display:flex; justify-content:space-between; font-size:14px; }
+      @media print { @page { size:80mm auto; margin:0; } body { width:80mm; padding:4mm; } }
+    </style></head><body>
+      <div class="center"><p style="font-size:16px;margin-bottom:2px">Zapatillas May</p><p style="font-size:10px">Leon, Guanajuato</p><p style="font-size:10px">Tel: 477 247 2285</p></div>
+      <div class="divider"></div>
+      <p class="center" style="font-size:14px;letter-spacing:2px">COTIZACIÓN</p>
+      <div class="divider"></div>
+      <div class="row"><span>Folio:</span><span>#${String(pedidoId).substring(0, 8).toUpperCase()}</span></div>
+      <div class="row"><span>Fecha:</span><span>${fecha}</span></div>
+      <div class="row"><span>Cliente:</span><span>${_e(nombreCli)}</span></div>
+      <div class="row"><span>Vigencia:</span><span>hasta ${vence}</span></div>
+      <div class="divider"></div>
+      <table style="width:100%;border-collapse:collapse;font-size:11px">
+        <tr style="border-bottom:1px solid #000"><td style="width:24px;text-align:right;padding-right:4px">Cant</td><td>Modelo / Color</td><td style="text-align:right;padding-right:4px">P/U</td><td style="text-align:right">Total</td></tr>
+        ${agrupar(items.filter(i => i.es_corrida), false).map(g => fila(g, true)).join('')}
+        ${agrupar(items.filter(i => !i.es_corrida), true).map(g => fila(g, false)).join('')}
+      </table>
+      <div class="divider"></div>
+      <div class="row"><span>Total pares:</span><span>${totalPares}</span></div>
+      ${envio > 0 ? `<div class="row"><span>Envío:</span><span>$${envio.toFixed(2)}</span></div>` : ''}
+      ${extra > 0 ? `<div class="row"><span>${_e(pedido.cargo_extra_concepto || 'Cargo adicional')}:</span><span>$${extra.toFixed(2)}</span></div>` : ''}
+      <div class="total-row"><span>TOTAL:</span><span>$${total.toFixed(2)}</span></div>
+      <div class="divider"></div>
+      <div class="center" style="font-size:10px"><p>Cotización válida por 7 días.</p><p>Precios sujetos a disponibilidad.</p><p>Para confirmar: 477 247 2285</p><p style="margin-top:4px">zapatillasmay.mx</p></div>
+      <script>window.onload=()=>{window.print()}<\/script>
+    </body></html>`)
+  ticket.document.close()
+}
+
 window.generarCotizacionCarrito = async (pedidoId) => {
+  // La ventana se abre ANTES del fetch: si se abre despues, el navegador la toma por pop-up y la bloquea en silencio
+  const ventana = window.open('', '_blank')
+  if (!ventana) { alert('El navegador bloqueo la ventana de la cotizacion (pop-up). Permite las ventanas emergentes para este sitio.'); return }
   const res = await fetch(API + '/pedidos/' + pedidoId)
   const data = await res.json()
-  if (!data || data.length === 0) return
+  if (!data || data.length === 0) { ventana.close(); return }
   const pedido = data[0]
   const items = pedido.pedido_items || []
   const cliente = pedido.clientes || {}
@@ -16995,7 +17070,6 @@ window.generarCotizacionCarrito = async (pedidoId) => {
   const total = items.reduce((s, i) => s + (i.cantidad * (i.precio_unitario || 0)), 0)
   const totalPares = items.reduce((s, i) => s + i.cantidad, 0)
 
-  const ventana = window.open('', '_blank')
   ventana.document.write(`
     <!DOCTYPE html>
     <html>
@@ -30289,6 +30363,9 @@ function renderCarritoAbierto(p) {
         </button>
         <button class="btn btn-secondary" onclick="generarCotizacionCarrito('${pedidoId}')">
           📄 Cotización PDF
+        </button>
+        <button class="btn btn-secondary" onclick="generarCotizacionTicketCarrito('${pedidoId}')">
+          🧾 Cotización ticket 80 mm
         </button>
         <button class="btn btn-secondary" onclick="enviarResumenCarrito('${pedidoId}')">
           📧 Enviar resumen
