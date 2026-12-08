@@ -870,6 +870,48 @@ def _stock_erp() -> dict:
             stock[clave_full] = qty
     return stock
 
+def empujar_stock_variantes(variante_ids: list):
+    """Manda YA a MercadoLibre la existencia actual de unas variantes (sin esperar al ciclo de 10 min ni leer todo el catálogo).
+    Se usa al apartar: un par apartado deja de estar disponible y no debe poder venderse en ML mientras tanto.
+    Usa la lista guardada de publicaciones; nunca lanza error (el ciclo normal corrige cualquier cosa que falle aquí)."""
+    try:
+        ids = [v for v in dict.fromkeys(variante_ids or []) if v]
+        if not ids:
+            return
+        snap = _snapshot_leer()
+        if not snap:
+            return
+        por_sku = {}
+        for it in snap[1]:
+            if it.get("status") == "active" and it.get("seller_sku"):
+                por_sku.setdefault(_norm_sku(it["seller_sku"]), []).append(it)
+        lista = ",".join(ids)
+        vars_ = supabase_get(f"variantes?id=in.({lista})&select=id,sku,color") or []
+        invs = supabase_get(f"inventario?variante_id=in.({lista})&select=variante_id,cantidad") or []
+        qty = {}
+        for r in invs:
+            qty[r["variante_id"]] = qty.get(r["variante_id"], 0) + (r.get("cantidad") or 0)
+        for v in vars_:
+            if not v.get("sku"):
+                continue
+            claves = {_norm_sku(v["sku"])}
+            partes = v["sku"].split("-")
+            if len(partes) >= 3 and v.get("color"):
+                claves.add(f"{'-'.join(partes[:-2])}-{_norm_sku(v['color'])}-{partes[-1].replace('.', '_')}")
+            nueva = max(0, qty.get(v["id"], 0))
+            for k in claves:
+                for it in por_sku.get(k, []):
+                    if it.get("variation_id"):
+                        body = {"variations": [{"id": it["variation_id"], "available_quantity": nueva}]}
+                    else:
+                        body = {"available_quantity": nueva}
+                    r = ml_put(f"/items/{it['item_id']}", body)
+                    if r and "error" in r:
+                        print(f"[ml-stock-ya] {it['item_id']}: {r.get('error')}")
+    except Exception as e:
+        print(f"[ml-stock-ya] fallo: {e}")
+
+
 # ─── Comparar stock ERP vs ML ─────────────────────────────────────────────────
 
 @router.get("/stock")

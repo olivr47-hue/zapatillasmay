@@ -1568,6 +1568,13 @@ def aprobar_apartado(id: str, datos: dict = {}, _staff=Depends(require_staff)):
             except Exception:
                 pass
         supabase_patch(f"pedidos?id=eq.{id}", update)
+        # Avisar YA a MercadoLibre de la nueva existencia (antes esperaba al ciclo de 10 min y ahí podía venderse el mismo par)
+        try:
+            import threading as _th
+            from routers.mercadolibre import empujar_stock_variantes as _ml_ya
+            _th.Thread(target=_ml_ya, args=([it.get("variante_id") for it in nuevos],), daemon=True).start()
+        except Exception as _e:
+            print(f"[apartado] no se pudo avisar a ML: {_e}")
         return {"ok": True, "items_reservados": len(nuevos)}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
