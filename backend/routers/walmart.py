@@ -316,6 +316,14 @@ def walmart_ordenes(dias: int = 30, limit: int = 100):
     return {"total": len(ordenes), "ordenes": [_orden_normalizada(o) for o in ordenes]}
 
 
+@router.post("/ordenes/{purchase_order_id}/aceptar")
+def walmart_aceptar_orden(purchase_order_id: str):
+    """Acepta (acknowledge) la orden en Walmart: es el paso previo a comprar la guía en Seller Center.
+    No cobra ni envía nada; solo le avisa a Walmart que la orden fue recibida."""
+    resp = walmart_post(f"/orders/{urllib.parse.quote(purchase_order_id, safe='')}/acknowledge", {})
+    return {"ok": True, "respuesta": resp}
+
+
 @router.post("/ordenes/{purchase_order_id}/enviar")
 def walmart_enviar_orden(purchase_order_id: str, datos: dict):
     """Marca la orden como enviada en Walmart (esto DISPARA EL COBRO al comprador)

@@ -33463,11 +33463,26 @@ window._wmRenderPedidosTab = async () => {
           </div>
           ${['shipped', 'delivered', 'cancelled'].includes((o.estatus || '').toLowerCase()) ? '' : `
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            ${(o.estatus || '').toLowerCase() === 'created' ? _wmBtn('✅ Aceptar orden', `window._wmAceptarOrden('${_wmEsc(o.id)}')`, 'primary') : ''}
             ${_wmBtn('🚚 Marcar enviado', `window._wmEnviarOrden('${_wmEsc(o.id)}')`, 'success')}
           </div>`}
         </div>`).join('')}`
   } catch (e) {
     box.innerHTML = `<p style="color:#dc2626;font-size:0.85rem;margin:0">Error al consultar pedidos: ${_wmEsc(e.message)}</p>`
+  }
+}
+
+window._wmAceptarOrden = async (id) => {
+  if (!confirm(`¿Aceptar la orden ${id} en Walmart? Es el paso previo a comprar la guía en Seller Center; no cobra ni envía nada.`)) return
+  const out = document.getElementById('wm-ped-resultado')
+  try {
+    const res = await fetch(`${API}/walmart/ordenes/${encodeURIComponent(id)}/aceptar`, { method: 'POST' })
+    const d = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(_wmMensajeError(d.detail || JSON.stringify(d)))
+    out.innerHTML = `<div style="padding:0.6rem 0.9rem;background:#f0fdf4;border-radius:8px;font-size:0.82rem;color:#166534">✅ Orden ${_wmEsc(id)} aceptada en Walmart. Ahora compra la guía en Seller Center.</div>`
+    setTimeout(() => window._wmRenderPedidosTab(), 1500)
+  } catch (e) {
+    out.innerHTML = `<div style="padding:0.6rem 0.9rem;background:#fef2f2;border-radius:8px;font-size:0.82rem;color:#991b1b">No se pudo aceptar la orden: ${_wmEsc(e.message)}</div>`
   }
 }
 
