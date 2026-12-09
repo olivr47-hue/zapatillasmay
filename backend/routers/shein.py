@@ -1063,8 +1063,9 @@ def shein_guia(orden: str, _s=Depends(require_staff)):
             buf = io.BytesIO(); w.write(buf); contenido = buf.getvalue()
         except Exception:
             raise HTTPException(500, "La orden trae varios paquetes y no se pudieron unir las guías; imprímelas desde SHEIN")
+    from guia_util import cabecera_tokens
     return Response(content=contenido, media_type="application/pdf",
-                    headers={"Content-Disposition": f'inline; filename="guia_shein_{orden}.pdf"'})
+                    headers={"Content-Disposition": f'inline; filename="guia_shein_{orden}.pdf"', "X-Guia-Tokens": cabecera_tokens(contenido)})
 
 
 @router.get("/producto/buscar-skc")

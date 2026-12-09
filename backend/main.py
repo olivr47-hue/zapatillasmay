@@ -187,6 +187,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-Id"],
+    expose_headers=["X-Guia-Tokens"],   # la estación de empaque compara con estos números el código que se escanea
 )
 
 _CSP = (

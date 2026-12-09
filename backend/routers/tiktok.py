@@ -1575,7 +1575,8 @@ def tiktok_guia(order_id: str, _staff=Depends(require_staff)):
             contenido = buf.getvalue()
         except Exception:
             return JSONResponse(status_code=500, content={"error": "El pedido trae varios paquetes y no se pudieron unir las guias; imprimelas desde TikTok"})
-    return Response(content=contenido, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="guia_tiktok_{order_id}.pdf"'})
+    from guia_util import cabecera_tokens
+    return Response(content=contenido, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="guia_tiktok_{order_id}.pdf"', "X-Guia-Tokens": cabecera_tokens(contenido)})
 
 
 @router.post("/utilidad/sincronizar")

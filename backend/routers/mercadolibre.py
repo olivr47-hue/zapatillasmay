@@ -733,8 +733,9 @@ def descargar_guia(order_id: str):
     except urllib.error.HTTPError as e:
         detalle = e.read().decode(errors="ignore")
         raise HTTPException(e.code, f"Error al pedir la guía a MercadoLibre: {detalle}")
+    from guia_util import cabecera_tokens
     return Response(content=pdf_bytes, media_type="application/pdf",
-                     headers={"Content-Disposition": f'inline; filename="guia_{order_id}.pdf"'})
+                     headers={"Content-Disposition": f'inline; filename="guia_{order_id}.pdf"', "X-Guia-Tokens": cabecera_tokens(pdf_bytes)})
 
 
 # ─── Preguntas (Q&A pre-venta) ─────────────────────────────────────────────

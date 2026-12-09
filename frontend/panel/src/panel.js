@@ -12129,7 +12129,7 @@ window.abrirEstacionEmpaque = async () => {
   document.body.appendChild(ov)
   const PASOS = ['Revisar pares', 'Limpiar suela', 'Empacar', 'Guía', 'Pegar y escanear', 'Listo']
   const CANAL = { mercadolibre: 'Mercado Libre', shein: 'SHEIN', tiktok: 'TikTok', walmart: 'Walmart', amazon: 'Amazon', web: 'Web', online: 'Web', whatsapp: 'WhatsApp', portal_mayoreo: 'Mayoreo (portal)', mayoreo: 'Mayoreo', portal: 'Mayoreo (portal)' }
-  const E = { cola: [], idx: 0, paso: 0, filtro: '', emp: '', paq: localStorage.getItem('ped_ultima_paqueteria') || 'FedEx', guia: '', pdfUrl: '', pdfPid: '', cargando: false, aviso: '', verifOk: false, escaneada: '', listos: 0, guardando: false }
+  const E = { tokens: [], cola: [], idx: 0, paso: 0, filtro: '', emp: '', paq: localStorage.getItem('ped_ultima_paqueteria') || 'FedEx', guia: '', pdfUrl: '', pdfPid: '', cargando: false, aviso: '', verifOk: false, escaneada: '', listos: 0, guardando: false }
   const gid = (p) => p.canal === 'mercadolibre' ? p.ml_order_id : (p.canal === 'shein' ? p.shein_order_id : (p.canal === 'tiktok' ? p.tiktok_order_id : ''))
   const esMkt = (p) => ['mercadolibre', 'shein', 'tiktok'].includes(p.canal) && !!gid(p)
   const esMay = (p) => p.canal === 'portal_mayoreo' || p.canal === 'portal' || p.canal === 'mayoreo' || (p.clientes && p.clientes.tipo === 'mayoreo')
@@ -12137,7 +12137,7 @@ window.abrirEstacionEmpaque = async () => {
   const lista = () => E.cola.filter(p => !E.filtro || (E.filtro === 'mayoreo' ? esMay(p) : !esMay(p)))
   const actual = () => lista()[E.idx]
   const items = (p) => (p.pedido_items || []).filter(i => (parseInt(i.cantidad) || 0) > 0)
-  const liberarPdf = () => { if (E.pdfUrl) URL.revokeObjectURL(E.pdfUrl); E.pdfUrl = ''; E.pdfPid = '' }
+  const liberarPdf = () => { if (E.pdfUrl) URL.revokeObjectURL(E.pdfUrl); E.pdfUrl = ''; E.pdfPid = ''; E.tokens = [] }
   const reiniciarPedido = () => { E.paso = 0; E.emp = ''; E.guia = ''; E.aviso = ''; E.verifOk = false; E.escaneada = ''; E.cargando = false; liberarPdf() }
   const cerrar = () => { liberarPdf(); document.removeEventListener('keydown', tecla, true); ov.remove(); delete window._emp }
 
@@ -12195,13 +12195,13 @@ window.abrirEstacionEmpaque = async () => {
           <div style="font-size:1.9rem;line-height:1.35;margin:14px 0;padding:18px;background:#1e293b;border-radius:14px;text-align:left"><strong>Destinatario:</strong> ${_e(cli)}${tel ? `<br><strong>Teléfono:</strong> ${_e(tel)}` : ''}<br><strong>Dirección:</strong> ${_e(p.direccion_envio || 'sin dirección capturada')}<br><strong>Pares:</strong> ${pares}</div>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:12px">${btnG('🔗 Abrir Manuable', "_emp.manuable()", '#1565c0')}${btnG('📋 Copiar datos', "_emp.copiar()", '#475569')}</div>
           <select id="emp-paq" onchange="_emp.paq(this.value)" style="font-size:1.9rem;padding:14px;border-radius:12px;margin-bottom:12px;width:100%">${opts}</select>
-          <input id="emp-guia" data-auto value="${_e(E.guia)}" placeholder="Número de guía" autocomplete="off" style="width:100%;font-size:2.6rem;padding:18px;border-radius:14px;border:2px solid #475569;background:rgba(0,0,0,.35);box-shadow:0 0 0 4px rgba(233,30,140,.18);color:#fff;text-align:center;font-family:'DM Mono',monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.guiaEnter(this.value)}">
+          <input id="emp-guia" data-auto onblur="setTimeout(()=>{if(this.isConnected&&document.activeElement===document.body)this.focus()},60)" value="${_e(E.guia)}" placeholder="Número de guía" autocomplete="off" style="width:100%;font-size:2.6rem;padding:18px;border-radius:14px;border:2px solid #475569;background:rgba(0,0,0,.35);box-shadow:0 0 0 4px rgba(233,30,140,.18);color:#fff;text-align:center;font-family:'DM Mono',monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.guiaEnter(this.value)}">
           <div style="margin-top:14px">${btnG('Guardar guía → Enter', "_emp.guiaEnter(document.getElementById('emp-guia').value)")}</div></div>`
       }
     } else if (E.paso === 4) {
       cuerpo = `<div style="max-width:900px;margin:0 auto;text-align:center"><div style="font-size:5rem">📦➡️🏷️</div><h2 style="font-size:3.2rem;margin:6px 0">Pega la guía y escanéala</h2>
         <div style="font-size:1.8rem;margin:12px 0;padding:20px;background:#1e293b;border-radius:14px"><span style="color:#94a3b8">¿La guía dice este nombre?</span><br><strong style="font-size:3.6rem">${_e(cli)}</strong>${p.direccion_envio ? `<br><span style="color:#cbd5e1;font-size:1.6rem">${_e(p.direccion_envio)}</span>` : ''}</div>
-        <input id="emp-scan" data-auto placeholder="Escanea el código de la guía pegada" autocomplete="off" style="width:100%;font-size:2.6rem;padding:18px;border-radius:14px;border:2px solid #475569;background:rgba(0,0,0,.35);box-shadow:0 0 0 4px rgba(233,30,140,.18);color:#fff;text-align:center;font-family:'DM Mono',monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.escaneo(this.value)}">
+        <input id="emp-scan" data-auto onblur="setTimeout(()=>{if(this.isConnected&&document.activeElement===document.body)this.focus()},60)" placeholder="Escanea el código de la guía pegada" autocomplete="off" style="width:100%;font-size:2.6rem;padding:18px;border-radius:14px;border:2px solid #475569;background:rgba(0,0,0,.35);box-shadow:0 0 0 4px rgba(233,30,140,.18);color:#fff;text-align:center;font-family:'DM Mono',monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.escaneo(this.value)}">
         <div style="margin-top:12px"><button onclick="_emp.sinEscaner()" style="background:transparent;color:#94a3b8;border:1px solid #475569;border-radius:12px;padding:14px 24px;font-size:1.4rem;cursor:pointer;font-family:inherit">No tengo lector: confirmo a ojo que el nombre es el mismo</button></div></div>`
     } else {
       cuerpo = grande('✅', 'Todo listo', `${E.emp ? 'Empaque: ' + E.emp + ' · ' : ''}Guía ${_e(E.escaneada || E.guia || 'registrada')} ${esMkt(p) ? '' : '· al terminar se marca como ENVIADO y se avisa al cliente'}`) + `<div style="text-align:center">${btnG(E.guardando ? 'Guardando…' : 'Terminar y siguiente pedido → Enter', "_emp.sig()", '#16a34a')}</div>`
@@ -12233,6 +12233,7 @@ window.abrirEstacionEmpaque = async () => {
         throw new Error(typeof d.detail === 'string' ? d.detail : (d.detail && (d.detail.message || d.detail.msg)) || d.error || `Error ${res.status}`)
       }
       liberarPdf()
+      E.tokens = (res.headers.get('X-Guia-Tokens') || '').split(',').filter(Boolean)   // números impresos en ESTA guía (para comparar al escanear)
       E.pdfUrl = URL.createObjectURL(await res.blob()); E.pdfPid = p.id
       fetch(`${API}/pedidos/guia-impresa`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal: p.canal, order_id: id }) }).catch(() => {})
       E.cargando = false; pintar()
@@ -12310,8 +12311,17 @@ window.abrirEstacionEmpaque = async () => {
       if (o[c] && o[c].pid !== p.id) { E.aviso = `✖ ¡ALTO! Esa guía ya se usó en el pedido #${String(o[c].pid).slice(0, 8).toUpperCase()}. Despega la guía y revisa.`; E.verifOk = false; pintar(); return }
       const ref = norm(E.guia || p.numero_guia)
       if (ref && !(c.includes(ref) || ref.includes(c))) { E.aviso = `✖ ¡ALTO! La guía escaneada no coincide con la de este pedido (${E.guia || p.numero_guia}). Puede ser la de otro paquete.`; E.verifOk = false; pintar(); return }
+      let nota = '✅ La guía es correcta'
+      if (esMkt(p)) {
+        // Guía de marketplace: se compara contra los números impresos en la guía que se sacó para ESTE pedido
+        const toks = E.tokens || []
+        if (!toks.length) nota = '⚠ No pude leer los números de la guía para compararla: revisa tú que el nombre sea el mismo'
+        else if (!toks.some(t => c.includes(t) || (c.length >= 8 && t.includes(c)))) {
+          E.aviso = '✖ ¡ALTO! Esa guía NO es la de este pedido (no coincide con la que sacó el sistema). Despégala: es de otro paquete.'; E.verifOk = false; pintar(); return
+        }
+      }
       o[c] = { pid: p.id, t: Date.now() }; localStorage.setItem('empaque_guias', JSON.stringify(o))
-      E.escaneada = String(v).trim(); E.verifOk = true; E.aviso = '✅ La guía es correcta'; E.paso = 5; pintar()
+      E.escaneada = String(v).trim(); E.verifOk = true; E.aviso = nota; E.paso = 5; pintar()
     },
     sinEscaner: () => { E.verifOk = true; E.escaneada = ''; E.aviso = ''; E.paso = 5; pintar() },
   }
