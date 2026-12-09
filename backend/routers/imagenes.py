@@ -82,6 +82,13 @@ def subir(archivo: UploadFile = File(...), carpeta: str = "productos", limpiar: 
             extra = {"limpia": True}
         except Exception as e:
             extra = {"limpia": False, "motivo": str(e)[:160]}
+            # no se pudo limpiar: al menos se centra completa en un cuadrado para que no salga recortada en la tienda
+            try:
+                from cuadrar_foto import cuadrar_foto
+                contenido, cambio = cuadrar_foto(contenido)
+                extra["cuadrada"] = bool(cambio)
+            except Exception:
+                pass
     resultado = subir_imagen(contenido, carpeta)
     resultado.update(extra)
     return resultado

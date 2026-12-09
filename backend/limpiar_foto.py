@@ -76,6 +76,22 @@ def _fondos(a):
         fondos, residuo = _fondo(a)
         if residuo > 7:
             raise ValueError("el fondo no es liso (¿hay objetos o personas en las orillas?)")
+        # si hay piso/mesa (el fondo cambia de golpe abajo) la curva suave marca esa zona como zapato: se toma, pixel por pixel,
+        # el modelo (curva o por filas) que más se parezca a la foto
+        try:
+            f2, r2 = _fondo_filas(a)
+            if r2 <= 9:
+                d1 = np.max([np.abs(a[..., c] - fondos[c]) for c in range(3)], axis=0)
+                d2 = np.max([np.abs(a[..., c] - f2[c]) for c in range(3)], axis=0)
+                # solo en las franjas laterales (ahí no hay zapato): en el centro un zapato blanco se confundiría con el fondo
+                lado_x = np.zeros(a.shape[:2], bool)
+                mx = int(a.shape[1] * 0.18)
+                lado_x[:, :mx] = True
+                lado_x[:, -mx:] = True
+                usa2 = (d2 < d1) & lado_x
+                fondos = [np.where(usa2, f2[c], fondos[c]).astype(np.float32) for c in range(3)]
+        except ValueError:
+            pass
         return fondos, residuo
     except ValueError as e1:
         # fotos con piso/mesa: el fondo cambia de golpe y la curva suave no lo alcanza -> plan B por filas
