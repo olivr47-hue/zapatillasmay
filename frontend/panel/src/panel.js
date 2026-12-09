@@ -11740,6 +11740,7 @@ async function cargarPedidos() {
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-secondary" onclick="mostrarListaSurtido()">📋 Lista de surtido</button>
             <button class="btn btn-secondary" onclick="mostrarGuiasImpresas()">🖨️ Guías sacadas</button>
+            <button class="btn btn-primary" onclick="abrirEstacionEmpaque()" style="background:#0f172a;border-color:#0f172a">📦 Estación de empaque</button>
             <button class="btn btn-secondary" onclick="mostrarGuiasLote()">🚚 Guías en lote</button>
             <button class="btn btn-secondary" onclick="mostrarFormLinkPago()" style="background:#ffe600;color:#333;border-color:#ffe600">💳 Crear link de pago</button>
             <button class="btn btn-primary" onclick="mostrarFormPedido()">+ Nuevo pedido</button>
@@ -12114,6 +12115,207 @@ window.imprimirListaSurtido = () => {
   if (!w) { alert('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes.'); return }
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Lista de surtido</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ccc;text-align:left}</style>${window._surtidoHTML || ''}`)
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
+}
+
+// ── Estación de empaque: pantalla completa (para el monitor junto a la PC de guías) que lleva al empleado paso a paso por cada pedido ──
+// Enter = siguiente · ← = atrás · 1/2/3 = tipo de empaque · Esc = cerrar. Guía automática en TikTok/SHEIN/ML; en mayoreo y web se captura la de Manuable.
+// El escaneo final detecta una guía repetida (la misma etiqueta en dos pedidos) o que no coincide con la del pedido.
+window.abrirEstacionEmpaque = async () => {
+  document.getElementById('estacion-empaque')?.remove()
+  const ov = document.createElement('div')
+  ov.id = 'estacion-empaque'
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;overflow:auto'
+  ov.innerHTML = '<p style="padding:2rem;font-size:1.2rem">Cargando pedidos por empacar…</p>'
+  document.body.appendChild(ov)
+  const PASOS = ['Revisar pares', 'Limpiar suela', 'Empacar', 'Guía', 'Pegar y escanear', 'Listo']
+  const CANAL = { mercadolibre: 'Mercado Libre', shein: 'SHEIN', tiktok: 'TikTok', walmart: 'Walmart', amazon: 'Amazon', web: 'Web', online: 'Web', whatsapp: 'WhatsApp', portal_mayoreo: 'Mayoreo (portal)', mayoreo: 'Mayoreo', portal: 'Mayoreo (portal)' }
+  const E = { cola: [], idx: 0, paso: 0, filtro: '', emp: '', paq: localStorage.getItem('ped_ultima_paqueteria') || 'FedEx', guia: '', pdfUrl: '', pdfPid: '', cargando: false, aviso: '', verifOk: false, escaneada: '', listos: 0, guardando: false }
+  const gid = (p) => p.canal === 'mercadolibre' ? p.ml_order_id : (p.canal === 'shein' ? p.shein_order_id : (p.canal === 'tiktok' ? p.tiktok_order_id : ''))
+  const esMkt = (p) => ['mercadolibre', 'shein', 'tiktok'].includes(p.canal) && !!gid(p)
+  const esMay = (p) => p.canal === 'portal_mayoreo' || p.canal === 'portal' || p.canal === 'mayoreo' || (p.clientes && p.clientes.tipo === 'mayoreo')
+  const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const lista = () => E.cola.filter(p => !E.filtro || (E.filtro === 'mayoreo' ? esMay(p) : !esMay(p)))
+  const actual = () => lista()[E.idx]
+  const items = (p) => (p.pedido_items || []).filter(i => (parseInt(i.cantidad) || 0) > 0)
+  const liberarPdf = () => { if (E.pdfUrl) URL.revokeObjectURL(E.pdfUrl); E.pdfUrl = ''; E.pdfPid = '' }
+  const reiniciarPedido = () => { E.paso = 0; E.emp = ''; E.guia = ''; E.aviso = ''; E.verifOk = false; E.escaneada = ''; E.cargando = false; liberarPdf() }
+  const cerrar = () => { liberarPdf(); document.removeEventListener('keydown', tecla, true); ov.remove(); delete window._emp }
+
+  const cargarCola = async () => {
+    const r = await fetch(API + '/pedidos/?dias=180')
+    const d = await r.json()
+    if (!Array.isArray(d)) throw new Error('respuesta inesperada')
+    window._pedidosData = d
+    E.cola = d.filter(window._pedEsPorEnviar).sort((a, b) => new Date(a.confirmado_at || a.created_at) - new Date(b.confirmado_at || b.created_at))
+  }
+
+  const pintar = () => {
+    const lst = lista(), p = lst[E.idx]
+    const chip = (v, t) => `<button onclick="_emp.filtro('${v}')" style="padding:8px 16px;border-radius:99px;border:1px solid ${E.filtro === v ? '#f472b6' : '#334155'};background:${E.filtro === v ? '#831843' : 'transparent'};color:#f8fafc;font-size:1rem;cursor:pointer;font-family:inherit">${t}</button>`
+    const cab = `<div style="display:flex;gap:12px;align-items:center;padding:14px 22px;border-bottom:1px solid #1e293b;flex-wrap:wrap">
+      <strong style="font-size:1.25rem">📦 Estación de empaque</strong>
+      <span style="color:#94a3b8">${E.listos} empacado${E.listos === 1 ? '' : 's'} en esta sesión · ${lst.length} en espera</span>
+      <span style="display:flex;gap:8px;margin-left:12px">${chip('', 'Todos')}${chip('mayoreo', 'Mayoreo')}${chip('otros', 'Marketplaces y web')}</span>
+      <button onclick="_emp.cerrar()" style="margin-left:auto;background:#1e293b;color:#f8fafc;border:none;border-radius:10px;padding:8px 16px;font-size:1rem;cursor:pointer;font-family:inherit">Cerrar (Esc)</button></div>`
+    if (!p) {
+      ov.innerHTML = cab + `<div style="margin:auto;text-align:center;padding:3rem"><div style="font-size:4rem">🎉</div><h2 style="font-size:2rem;margin:10px 0">No hay pedidos por empacar</h2><p style="color:#94a3b8;font-size:1.1rem">Cuando entre uno nuevo, aparecerá aquí.</p><button onclick="_emp.recargar()" style="margin-top:14px;background:#E91E8C;color:#fff;border:none;border-radius:10px;padding:12px 22px;font-size:1.1rem;cursor:pointer;font-family:inherit">↻ Revisar de nuevo</button></div>`
+      return
+    }
+    const cli = (p.clientes && p.clientes.nombre) || p.nombre_cliente || 'Sin nombre'
+    const dias = window._pedDias(p.confirmado_at || p.created_at)
+    const its = items(p)
+    const pares = its.reduce((s, i) => s + (parseInt(i.cantidad) || 0), 0)
+    const barra = `<div style="display:flex;gap:6px;padding:14px 22px;flex-wrap:wrap">${PASOS.map((t, i) => `<div style="flex:1;min-width:120px;padding:9px 10px;border-radius:10px;text-align:center;font-weight:700;font-size:0.95rem;background:${i === E.paso ? '#E91E8C' : (i < E.paso ? '#14532d' : '#1e293b')};color:${i <= E.paso ? '#fff' : '#64748b'}">${i < E.paso ? '✓ ' : (i + 1) + '. '}${t}</div>`).join('')}</div>`
+    const encab = `<div style="padding:4px 22px 0"><div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><span style="font-size:1.1rem;color:#94a3b8">Pedido ${E.idx + 1} de ${lst.length}</span><strong style="font-size:1.9rem">${_e(cli)}</strong><span style="font-family:monospace;color:#94a3b8">#${p.id.slice(0, 8).toUpperCase()}</span><span style="background:#334155;border-radius:99px;padding:3px 12px;font-size:0.9rem">${_e(CANAL[p.canal] || p.canal || '')}</span>${dias >= 3 ? `<span style="color:#fca5a5">🔴 ${dias} días esperando</span>` : ''}</div></div>`
+    const filas = its.map(i => {
+      const col = i.color_real || i.color || '', tal = i.talla_real || i.talla || ''
+      return `<div style="display:flex;gap:16px;align-items:center;padding:12px 16px;background:#1e293b;border-radius:12px;margin-bottom:8px;font-size:1.35rem"><strong style="min-width:56px;font-size:1.8rem;color:#f9a8d4">${parseInt(i.cantidad) || 1}×</strong><span><strong>${_e(i.modelo_real || i.nombre || 'Producto')}</strong>${col ? ' · ' + _e(col) : ''}${i.es_corrida ? ' · <span style="color:#fcd34d">CORRIDA</span>' : (tal ? ' · talla <strong>' + _e(tal) + '</strong>' : '')}${i.en_amarres ? ' · <span style="color:#fdba74">📦 en AMARRES</span>' : ''}</span></div>`
+    }).join('')
+    const grande = (ico, titulo, sub) => `<div style="text-align:center;padding:24px 10px"><div style="font-size:5rem">${ico}</div><h2 style="font-size:2.4rem;margin:8px 0">${titulo}</h2><p style="color:#94a3b8;font-size:1.25rem;margin:0">${sub}</p></div>`
+    const btnG = (t, acc, color = '#E91E8C') => `<button onclick="${acc}" style="background:${color};color:#fff;border:none;border-radius:14px;padding:16px 30px;font-size:1.35rem;font-weight:800;cursor:pointer;font-family:inherit">${t}</button>`
+    let cuerpo = '', pie = 'Enter = siguiente · ← = atrás'
+    if (E.paso === 0) {
+      cuerpo = `<div style="font-size:1.2rem;color:#94a3b8;margin-bottom:10px">Toma del estante y revisa que sean estos ${pares} par${pares === 1 ? '' : 'es'}:</div>${filas}${p.notas ? `<div style="margin-top:8px;padding:10px 14px;background:#422006;border-radius:10px;color:#fde68a;font-size:1.05rem">📝 ${_e(p.notas)}</div>` : ''}<div style="text-align:center;margin-top:18px">${btnG('Sí, son estos → Enter', "_emp.sig()")}</div>`
+    } else if (E.paso === 1) {
+      cuerpo = grande('🧽', 'Limpia la suela', 'Quita polvo y marcas. Revisa que no tenga pegamento ni defectos.') + `<div style="text-align:center">${btnG('Ya quedó limpio → Enter', "_emp.sig()")}</div>`
+    } else if (E.paso === 2) {
+      const op = (k, ico, t, tecla) => `<button onclick="_emp.empaque('${k}')" style="flex:1;min-width:220px;padding:30px 14px;border-radius:18px;border:3px solid ${E.emp === k ? '#f472b6' : '#334155'};background:${E.emp === k ? '#831843' : '#1e293b'};color:#f8fafc;font-size:1.6rem;font-weight:800;cursor:pointer;font-family:inherit"><div style="font-size:3.4rem">${ico}</div>${t}<div style="font-size:0.9rem;color:#94a3b8;font-weight:500;margin-top:4px">tecla ${tecla}</div></button>`
+      cuerpo = `<div style="text-align:center;font-size:1.5rem;margin-bottom:16px">¿Cómo lo empacas?</div><div style="display:flex;gap:14px;flex-wrap:wrap">${op('emplaye', '🎞️', 'Emplayé', 1)}${op('bolsa', '🛍️', 'Bolsa', 2)}${op('caja', '📦', 'Caja', 3)}</div><div style="text-align:center;margin-top:18px">${btnG('Siguiente → Enter', "_emp.sig()", E.emp ? '#E91E8C' : '#475569')}</div>`
+    } else if (E.paso === 3) {
+      if (esMkt(p)) {
+        cuerpo = E.pdfUrl && E.pdfPid === p.id
+          ? `<div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap">${btnG('🖨️ Imprimir de nuevo', "_emp.imprimir()", '#1565c0')}${btnG('Ya la imprimí → Enter', "_emp.sig()")}</div><iframe id="emp-pdf" src="${E.pdfUrl}" style="width:100%;height:58vh;border:0;border-radius:12px;background:#fff"></iframe>`
+          : grande('🖨️', E.cargando ? 'Pidiendo la guía…' : 'Sacar la guía', `Enter pide la guía de ${_e(CANAL[p.canal])} y la imprime sola.`) + (E.cargando ? '' : `<div style="text-align:center">${btnG('Sacar e imprimir guía → Enter', "_emp.sig()")}</div>`)
+      } else {
+        const opts = ['FedEx', 'Estafeta', 'DHL', 'Paquetexpress', 'otra'].map(x => `<option ${x === E.paq ? 'selected' : ''}>${x}</option>`).join('')
+        cuerpo = `<div style="max-width:640px;margin:0 auto;text-align:center"><div style="font-size:4rem">🏷️</div><h2 style="font-size:2rem;margin:6px 0">Guía de Manuable</h2><p style="color:#94a3b8;font-size:1.1rem">Genérala en Manuable, imprímela y escribe o escanea aquí su número.</p>
+          <div style="font-size:1.1rem;margin:12px 0;padding:12px;background:#1e293b;border-radius:12px;text-align:left"><strong>Destinatario:</strong> ${_e(cli)}<br><strong>Dirección:</strong> ${_e(p.direccion_envio || 'sin dirección capturada')}</div>
+          <select id="emp-paq" onchange="_emp.paq(this.value)" style="font-size:1.3rem;padding:12px;border-radius:10px;margin-bottom:10px;width:100%">${opts}</select>
+          <input id="emp-guia" data-auto value="${_e(E.guia)}" placeholder="Número de guía" autocomplete="off" style="width:100%;font-size:1.8rem;padding:14px;border-radius:12px;border:2px solid #475569;background:#0b1220;color:#fff;text-align:center;font-family:monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.guiaEnter(this.value)}">
+          <div style="margin-top:14px">${btnG('Guardar guía → Enter', "_emp.guiaEnter(document.getElementById('emp-guia').value)")}</div></div>`
+      }
+    } else if (E.paso === 4) {
+      cuerpo = `<div style="max-width:680px;margin:0 auto;text-align:center"><div style="font-size:4rem">📦➡️🏷️</div><h2 style="font-size:2rem;margin:6px 0">Pega la guía y escanéala</h2>
+        <div style="font-size:1.25rem;margin:10px 0;padding:14px;background:#1e293b;border-radius:12px"><span style="color:#94a3b8">¿La guía dice este nombre?</span><br><strong style="font-size:2.2rem">${_e(cli)}</strong>${p.direccion_envio ? `<br><span style="color:#cbd5e1;font-size:1rem">${_e(p.direccion_envio)}</span>` : ''}</div>
+        <input id="emp-scan" data-auto placeholder="Escanea el código de la guía pegada" autocomplete="off" style="width:100%;font-size:1.8rem;padding:14px;border-radius:12px;border:2px solid #475569;background:#0b1220;color:#fff;text-align:center;font-family:monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.escaneo(this.value)}">
+        <div style="margin-top:12px"><button onclick="_emp.sinEscaner()" style="background:transparent;color:#94a3b8;border:1px solid #475569;border-radius:10px;padding:10px 18px;font-size:1rem;cursor:pointer;font-family:inherit">No tengo lector: confirmo a ojo que el nombre es el mismo</button></div></div>`
+    } else {
+      cuerpo = grande('✅', 'Todo listo', `${E.emp ? 'Empaque: ' + E.emp + ' · ' : ''}Guía ${_e(E.escaneada || E.guia || 'registrada')} ${esMkt(p) ? '' : '· al terminar se marca como ENVIADO y se avisa al cliente'}`) + `<div style="text-align:center">${btnG(E.guardando ? 'Guardando…' : 'Terminar y siguiente pedido → Enter', "_emp.sig()", '#16a34a')}</div>`
+      pie = 'Enter = terminar este pedido y pasar al siguiente'
+    }
+    const aviso = E.aviso ? `<div style="margin:0 22px 10px;padding:14px 18px;border-radius:12px;background:${E.aviso.startsWith('⚠') || E.aviso.startsWith('✖') ? '#7f1d1d' : '#14532d'};font-size:1.25rem;font-weight:700">${_e(E.aviso)}</div>` : ''
+    ov.innerHTML = cab + encab + barra + aviso + `<div style="padding:6px 22px 18px;flex:1">${cuerpo}</div><div style="padding:10px 22px;border-top:1px solid #1e293b;color:#64748b;display:flex;gap:16px"><span>${pie}</span><span style="margin-left:auto"><a href="#" onclick="_emp.saltar();return false" style="color:#94a3b8">Saltar este pedido</a></span></div>`
+    setTimeout(() => { const a = ov.querySelector('[data-auto]'); if (a) { a.focus(); a.select && a.select() } }, 30)
+  }
+
+  const sacarGuia = async (p) => {
+    const id = gid(p)
+    const ruta = (p.canal === 'shein' ? `${API}/shein/guia/` : (p.canal === 'tiktok' ? `${API}/tiktok/guia/` : `${API}/ml/guia/`)) + encodeURIComponent(id)
+    const pedir = () => fetch(ruta + '?_=' + Date.now(), { cache: 'no-store' })   // siempre pide la guía de ESTE pedido, nunca una copia guardada
+    E.cargando = true; E.aviso = ''; pintar()
+    try {
+      let res = await pedir()
+      if (!res.ok && p.canal === 'tiktok') {
+        const d0 = await res.clone().json().catch(() => ({}))
+        if ([21042104, 21023035].includes(d0.codigo)) {
+          const prep = await fetch(`${API}/tiktok/preparar-envio/${encodeURIComponent(id)}?confirmar=true`, { method: 'POST' })
+          if (!prep.ok) { const dp = await prep.json().catch(() => ({})); throw new Error(dp.error || `Error ${prep.status}`) }
+          await new Promise(r => setTimeout(r, 2500))
+          res = await pedir()
+        }
+      }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(typeof d.detail === 'string' ? d.detail : (d.detail && (d.detail.message || d.detail.msg)) || d.error || `Error ${res.status}`)
+      }
+      liberarPdf()
+      E.pdfUrl = URL.createObjectURL(await res.blob()); E.pdfPid = p.id
+      fetch(`${API}/pedidos/guia-impresa`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal: p.canal, order_id: id }) }).catch(() => {})
+      E.cargando = false; pintar()
+      setTimeout(() => window._emp && window._emp.imprimir(true), 700)
+    } catch (e) {
+      E.cargando = false; E.aviso = '⚠ No se pudo obtener la guía: ' + e.message; pintar()
+    }
+  }
+
+  const registroGuias = () => { try { const o = JSON.parse(localStorage.getItem('empaque_guias') || '{}'), lim = Date.now() - 3 * 864e5; Object.keys(o).forEach(k => { if (o[k].t < lim) delete o[k] }); return o } catch (e) { return {} } }
+
+  const terminar = async (p) => {
+    if (E.guardando) return
+    if (!esMkt(p)) {
+      E.guardando = true; pintar()
+      try {
+        const r = await fetch(API + '/pedidos/marcar-enviado-lote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pedidos: [{ id: p.id, paqueteria: E.paq, numero_guia: E.guia }] }) })
+        const d = await r.json().catch(() => ({}))
+        const res = (d.resultados || [])[0]
+        if (!r.ok || !res || !res.ok) throw new Error((res && res.error) || d.error || 'No se pudo marcar como enviado')
+        localStorage.setItem('ped_ultima_paqueteria', E.paq)
+      } catch (e) { E.guardando = false; E.aviso = '✖ ' + e.message; pintar(); return }
+      E.guardando = false
+    }
+    E.listos++
+    E.cola = E.cola.filter(x => x.id !== p.id)
+    E.idx = 0; reiniciarPedido()
+    E.aviso = '✅ Pedido de ' + (((p.clientes && p.clientes.nombre) || p.nombre_cliente || 'cliente')) + ' empacado'
+    pintar()
+  }
+
+  const sig = async () => {
+    const p = actual(); if (!p || E.cargando || E.guardando) return
+    E.aviso = ''
+    if (E.paso === 2 && !E.emp) { E.aviso = '⚠ Elige cómo lo empacaste (1, 2 o 3)'; pintar(); return }
+    if (E.paso === 3) {
+      if (esMkt(p)) { if (!(E.pdfUrl && E.pdfPid === p.id)) { await sacarGuia(p); return } }
+      else { const i = document.getElementById('emp-guia'); return window._emp.guiaEnter(i ? i.value : E.guia) }
+    }
+    if (E.paso === 4 && !E.verifOk) { E.aviso = '⚠ Escanea la guía pegada (o confirma a ojo) antes de seguir'; pintar(); return }
+    if (E.paso === 5) return terminar(p)
+    E.paso++; pintar()
+  }
+
+  window._emp = {
+    cerrar, sig,
+    filtro: (v) => { E.filtro = v; E.idx = 0; reiniciarPedido(); pintar() },
+    recargar: async () => { try { await cargarCola(); E.idx = 0; reiniciarPedido(); pintar() } catch (e) { E.aviso = '⚠ ' + e.message; pintar() } },
+    saltar: () => { const n = lista().length; if (n > 1) { E.idx = (E.idx + 1) % n; reiniciarPedido(); pintar() } },
+    atras: () => { if (E.paso > 0 && !E.cargando) { E.paso--; E.aviso = ''; E.verifOk = false; pintar() } },
+    empaque: (k) => { E.emp = k; E.aviso = ''; pintar() },
+    paq: (v) => { E.paq = v },
+    imprimir: (auto) => {
+      const f = document.getElementById('emp-pdf')
+      try { f.contentWindow.focus(); f.contentWindow.print() } catch (e) { if (!auto && E.pdfUrl) window.open(E.pdfUrl, '_blank') }
+    },
+    guiaEnter: (v) => {
+      v = String(v || '').trim()
+      if (!v) { E.aviso = '⚠ Escribe o escanea el número de guía'; pintar(); return }
+      const o = registroGuias(), p = actual(), c = norm(v)
+      if (o[c] && o[c].pid !== p.id) { E.aviso = `✖ Esa guía ya se usó en el pedido #${String(o[c].pid).slice(0, 8).toUpperCase()}. No puede ir en este paquete.`; E.guia = ''; pintar(); return }
+      E.guia = v; E.aviso = ''; E.paso = 4; pintar()
+    },
+    escaneo: (v) => {
+      const p = actual(), c = norm(v)
+      if (!c) return
+      const o = registroGuias()
+      if (o[c] && o[c].pid !== p.id) { E.aviso = `✖ ¡ALTO! Esa guía ya se usó en el pedido #${String(o[c].pid).slice(0, 8).toUpperCase()}. Despega la guía y revisa.`; E.verifOk = false; pintar(); return }
+      const ref = norm(E.guia || p.numero_guia)
+      if (ref && !(c.includes(ref) || ref.includes(c))) { E.aviso = `✖ ¡ALTO! La guía escaneada no coincide con la de este pedido (${E.guia || p.numero_guia}). Puede ser la de otro paquete.`; E.verifOk = false; pintar(); return }
+      o[c] = { pid: p.id, t: Date.now() }; localStorage.setItem('empaque_guias', JSON.stringify(o))
+      E.escaneada = String(v).trim(); E.verifOk = true; E.aviso = '✅ La guía es correcta'; E.paso = 5; pintar()
+    },
+    sinEscaner: () => { E.verifOk = true; E.escaneada = ''; E.aviso = ''; E.paso = 5; pintar() },
+  }
+
+  function tecla(e) {
+    const t = e.target, enCampo = t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)
+    if (e.key === 'Escape') { e.preventDefault(); cerrar(); return }
+    if (enCampo) return
+    if (e.key === 'Enter') { e.preventDefault(); sig() }
+    else if (e.key === 'ArrowLeft' || e.key === 'Backspace') { e.preventDefault(); window._emp && window._emp.atras() }
+    else if (E.paso === 2 && ['1', '2', '3'].includes(e.key)) { window._emp.empaque(['emplaye', 'bolsa', 'caja'][+e.key - 1]) }
+  }
+  document.addEventListener('keydown', tecla, true)
+
+  try { await cargarCola(); pintar() } catch (e) { ov.innerHTML = `<p style="padding:2rem;color:#fca5a5;font-size:1.2rem">No se pudieron cargar los pedidos: ${_e(String(e.message || e))}</p><button onclick="document.getElementById('estacion-empaque').remove()" style="margin:0 2rem;padding:10px 18px">Cerrar</button>` }
 }
 
 // ── Guías en lote: registrar el envío de varios pedidos a la vez ──────────────────────────────────
