@@ -116,79 +116,12 @@ def _inicio_limpio(a):
     return y0
 
 
-def _recorte_ia(data, lado, ocupa, sombra):
-    """Recorte con IA de Cloudinary (e_background_removal): separa el zapato del fondo aunque sea blanco sobre blanco y conserva su
-    sombreado natural. Sube la foto a una carpeta temporal, pide el PNG recortado (la primera petición tarda: responde 423 mientras
-    procesa) y borra la copia temporal. Lanza ValueError si no se pudo."""
-    import time
-    import requests
-    import cloudinary
-    import cloudinary.uploader
-    import storage  # noqa: F401  (configura las credenciales de Cloudinary)
-    im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-    im.thumbnail((2000, 2000), Image.LANCZOS)
-    buf = io.BytesIO()
-    im.save(buf, format="JPEG", quality=92)
-    buf.seek(0)
-    subida = cloudinary.uploader.upload(buf, folder="tmp_recorte")
-    pid = subida["public_id"]
-    try:
-        url = cloudinary.CloudinaryImage(pid).build_url(transformation=[{"effect": "background_removal"}], format="png", secure=True)
-        png = None
-        limite = time.time() + 75
-        while time.time() < limite:
-            r = requests.get(url, timeout=60)
-            if r.status_code == 200 and r.content[1:4] == b"PNG":
-                png = r.content
-                break
-            time.sleep(4)
-        if png is None:
-            raise ValueError("el recorte con IA no respondió a tiempo")
-    finally:
-        try:
-            cloudinary.uploader.destroy(pid)
-        except Exception:
-            pass
-    rgba = Image.open(io.BytesIO(png)).convert("RGBA")
-    alfa = np.asarray(rgba.split()[3])
-    ys, xs = np.where(alfa > 40)
-    if len(xs) < 500:
-        raise ValueError("el recorte con IA no encontró el zapato")
-    caja = rgba.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
-    esc = (lado * ocupa) / max(caja.size)
-    caja = caja.resize((max(1, round(caja.width * esc)), max(1, round(caja.height * esc))), Image.LANCZOS)
-    lienzo = Image.new("RGB", (lado, lado), (255, 255, 255))
-    px, py = (lado - caja.width) // 2, (lado - caja.height) // 2
-    if sombra:
-        # sombra suave bajo el zapato (elipse borrosa) para que no flote
-        sh = Image.new("L", (lado, lado), 0)
-        from PIL import ImageDraw
-        ImageDraw.Draw(sh).ellipse((px + caja.width * 0.08, py + caja.height * 0.90, px + caja.width * 0.92, py + caja.height * 1.0 + 8), fill=70)
-        sh = sh.filter(ImageFilter.GaussianBlur(max(6, lado // 90)))
-        lienzo = Image.composite(Image.new("RGB", (lado, lado), (150, 150, 150)), lienzo, sh)
-    lienzo.paste(caja, (px, py), caja.split()[3])
-    out = io.BytesIO()
-    lienzo.save(out, format="JPEG", quality=92, optimize=True)
-    return out.getvalue()
-
-
 def limpiar_foto(data: bytes, lado: int = 2000, ocupa: float = 0.90, sombra: bool = True) -> bytes:
     with _UNA_A_LA_VEZ:
         return _limpiar(data, lado, ocupa, sombra)
 
 
 def _limpiar(data, lado, ocupa, sombra):
-    try:
-        return _limpiar_clasico(data, lado, ocupa, sombra)
-    except ValueError as e:
-        # el método por color no pudo (fondo desigual, zapato en la orilla...): se intenta con el recorte de IA
-        try:
-            return _recorte_ia(data, lado, ocupa, sombra)
-        except Exception:
-            raise e
-
-
-def _limpiar_clasico(data, lado, ocupa, sombra):
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     im.thumbnail((MAX_ENTRADA, MAX_ENTRADA), Image.LANCZOS)
     a = np.asarray(im, dtype=np.float32)
@@ -238,13 +171,6 @@ def _limpiar_clasico(data, lado, ocupa, sombra):
         raise ValueError("el zapato toca las orillas de la foto (deja más espacio alrededor)")
     if cobertura > 0.75:
         raise ValueError("la foto no parece un zapato sobre fondo liso")
-
-    # zapato claro (blanco, hueso, plata): se confunde con el fondo y el método por color le come los bordes -> recorte de IA
-    if float(a[mm].mean()) > 130:
-        try:
-            return _recorte_ia(data, lado, ocupa, sombra)
-        except Exception:
-            pass   # si la IA falla se sigue con el método por color
 
     # fondo -> blanco: se divide entre el fondo estimado y se sube el blanco al 94 %
     out = np.empty((h, w, 3), np.uint8)
