@@ -12188,8 +12188,11 @@ window.abrirEstacionEmpaque = async () => {
           : grande('🖨️', E.cargando ? 'Pidiendo la guía…' : 'Sacar la guía', `Enter pide la guía de ${_e(CANAL[p.canal])} y la imprime sola.`) + (E.cargando ? '' : `<div style="text-align:center">${btnG('Sacar e imprimir guía → Enter', "_emp.sig()")}</div>`)
       } else {
         const opts = ['FedEx', 'Estafeta', 'DHL', 'Paquetexpress', 'otra'].map(x => `<option ${x === E.paq ? 'selected' : ''}>${x}</option>`).join('')
-        cuerpo = `<div style="max-width:640px;margin:0 auto;text-align:center"><div style="font-size:4rem">🏷️</div><h2 style="font-size:2rem;margin:6px 0">Guía de Manuable</h2><p style="color:#94a3b8;font-size:1.1rem">Genérala en Manuable, imprímela y escribe o escanea aquí su número.</p>
-          <div style="font-size:1.1rem;margin:12px 0;padding:12px;background:#1e293b;border-radius:12px;text-align:left"><strong>Destinatario:</strong> ${_e(cli)}<br><strong>Dirección:</strong> ${_e(p.direccion_envio || 'sin dirección capturada')}</div>
+        const tel = (p.clientes && p.clientes.telefono) || ''
+        cuerpo = `<div style="max-width:640px;margin:0 auto;text-align:center"><div style="font-size:4rem">🏷️</div><h2 style="font-size:2.2rem;margin:6px 0">Siguiente paso: crea la guía</h2>
+          <p style="color:#94a3b8;font-size:1.15rem;margin:0 0 10px">1) Abre Manuable y crea la guía con estos datos · 2) Imprímela · 3) Escribe o escanea aquí su número</p>
+          <div style="font-size:1.15rem;margin:12px 0;padding:14px;background:#1e293b;border-radius:12px;text-align:left"><strong>Destinatario:</strong> ${_e(cli)}${tel ? `<br><strong>Teléfono:</strong> ${_e(tel)}` : ''}<br><strong>Dirección:</strong> ${_e(p.direccion_envio || 'sin dirección capturada')}<br><strong>Pares:</strong> ${pares}</div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:12px">${btnG('🔗 Abrir Manuable', "_emp.manuable()", '#1565c0')}${btnG('📋 Copiar datos', "_emp.copiar()", '#475569')}</div>
           <select id="emp-paq" onchange="_emp.paq(this.value)" style="font-size:1.3rem;padding:12px;border-radius:10px;margin-bottom:10px;width:100%">${opts}</select>
           <input id="emp-guia" data-auto value="${_e(E.guia)}" placeholder="Número de guía" autocomplete="off" style="width:100%;font-size:1.8rem;padding:14px;border-radius:12px;border:2px solid #475569;background:#0b1220;color:#fff;text-align:center;font-family:monospace" onkeydown="if(event.key==='Enter'){event.preventDefault();_emp.guiaEnter(this.value)}">
           <div style="margin-top:14px">${btnG('Guardar guía → Enter', "_emp.guiaEnter(document.getElementById('emp-guia').value)")}</div></div>`
@@ -12281,6 +12284,13 @@ window.abrirEstacionEmpaque = async () => {
     atras: () => { if (E.paso > 0 && !E.cargando) { E.paso--; E.aviso = ''; E.verifOk = false; pintar() } },
     empaque: (k) => { E.emp = k; E.aviso = ''; pintar() },
     paq: (v) => { E.paq = v },
+    manuable: () => { window.open('https://app.manuable.com', 'manuable') },
+    copiar: () => {
+      const p = actual(); if (!p) return
+      const cli = (p.clientes && p.clientes.nombre) || p.nombre_cliente || ''
+      const txt = [cli, (p.clientes && p.clientes.telefono) || '', p.direccion_envio || ''].filter(Boolean).join('\n')
+      navigator.clipboard.writeText(txt).then(() => { E.aviso = '✅ Datos copiados: pégalos en Manuable'; pintar() }).catch(() => { E.aviso = '⚠ No se pudo copiar; cópialos a mano'; pintar() })
+    },
     imprimir: (auto) => {
       const f = document.getElementById('emp-pdf')
       try { f.contentWindow.focus(); f.contentWindow.print() } catch (e) { if (!auto && E.pdfUrl) window.open(E.pdfUrl, '_blank') }
