@@ -12146,7 +12146,8 @@ window.abrirEstacionEmpaque = async () => {
     const d = await r.json()
     if (!Array.isArray(d)) throw new Error('respuesta inesperada')
     window._pedidosData = d
-    E.cola = d.filter(window._pedEsPorEnviar).sort((a, b) => new Date(a.confirmado_at || a.created_at) - new Date(b.confirmado_at || b.created_at))
+    // Walmart y Amazon se despachan desde sus propias secciones (ahí se avisa al marketplace); aquí marcarlos enviados no avisaría a la plataforma
+    E.cola = d.filter(p => window._pedEsPorEnviar(p) && !['walmart', 'amazon'].includes(p.canal)).sort((a, b) => new Date(a.confirmado_at || a.created_at) - new Date(b.confirmado_at || b.created_at))
   }
 
   const pintar = () => {
