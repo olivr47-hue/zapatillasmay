@@ -13624,7 +13624,7 @@ async function cargarPOS() {
           </div>
         </div>
 
-        <div id="pos-carrito-desktop" style="background:white;border-radius:12px;border:1px solid #eee;display:flex;flex-direction:column;overflow:hidden">
+        <div id="pos-carrito-desktop" style="background:white;border-radius:12px;border:1px solid #eee;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0">
           <div style="padding:1rem;border-bottom:1px solid #eee">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
               <p style="font-weight:700;font-size:1rem">Carrito</p>
@@ -13640,7 +13640,7 @@ async function cargarPOS() {
             <input type="hidden" id="pos-cliente">
             <div id="pos-cliente-seleccionado" style="display:none;margin-top:6px;padding:6px 10px;background:#e8f5e9;border-radius:6px;font-size:0.8rem;color:#2e7d32;cursor:pointer" onclick="limpiarClientePOS()">Sin cliente seleccionado — toca para cambiar</div>
           </div>
-          <div id="pos-carrito-items" style="flex:1;overflow-y:auto;padding:0.75rem">
+          <div id="pos-carrito-items" style="flex:1 0 auto;min-height:220px;max-height:none;padding:0.75rem">
             <p style="color:#888;font-size:0.85rem;text-align:center;padding:2rem">El carrito esta vacio</p>
           </div>
           <div style="padding:1rem;border-top:1px solid #eee">
@@ -13672,9 +13672,9 @@ async function cargarPOS() {
               <button type="button" class="btn btn-secondary" style="font-size:0.75rem;padding:4px 10px;width:100%" onclick="_agregarRenglonPagoPOS()">+ Agregar método</button>
               <p id="pos-pagos-resumen" style="font-size:0.78rem;margin:6px 0 0;font-weight:600"></p>
             </div>
-            <div style="background:#fff8e1;border-radius:8px;padding:10px;margin-bottom:10px;border:1px solid #ffe082">
-              <p style="font-size:0.78rem;font-weight:700;color:#f57f17;margin-bottom:6px">Descuento general</p>
-              <div style="display:flex;align-items:center;gap:8px">
+            <details style="background:#fff8e1;border-radius:8px;padding:8px 10px;margin-bottom:10px;border:1px solid #ffe082">
+              <summary style="font-size:0.78rem;font-weight:700;color:#f57f17;cursor:pointer">Descuento general</summary>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
                 <span style="font-size:0.85rem;color:#f57f17;font-weight:600">$</span>
                 <input type="number" min="0" value="0" id="pos-descuento"
                   style="width:80px;text-align:center;padding:6px;border:2px solid #f57f17;border-radius:8px;font-size:1rem;font-weight:700;color:#f57f17"
@@ -13682,7 +13682,7 @@ async function cargarPOS() {
                 <span style="font-size:0.85rem;color:#f57f17;font-weight:600">de descuento por par</span>
               </div>
               <p id="pos-descuento-info" style="font-size:0.75rem;color:#888;margin-top:4px"></p>
-            </div>
+            </details>
             <button class="btn btn-primary" style="width:100%;padding:12px;font-size:1rem;font-weight:600" onclick="cobrarPOS()">Cobrar</button>
             <button class="btn btn-secondary" style="width:100%;margin-top:6px;font-size:0.9rem;font-weight:600;border-color:#E91E8C;color:#E91E8C" onclick="guardarCarritoPOS(false)">💾 Guardar carrito</button>
             <button class="btn btn-secondary" style="width:100%;margin-top:6px;font-size:0.85rem" onclick="limpiarCarritoPOS()">Limpiar carrito</button>
