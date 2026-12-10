@@ -186,8 +186,12 @@ def _limpiar(data, lado, ocupa, sombra):
 
     if sombra:
         # sombra de contacto: se conserva solo la que está pegada al zapato; la mancha del piso que se extiende lejos se pasa a blanco
-        r = max(int(max(h, w) * 0.012), 5) * 2 + 1
-        cerca = m.filter(ImageFilter.MaxFilter(min(r, 99))).filter(ImageFilter.GaussianBlur(r / 2.5))
+        # (se calcula en miniatura: MaxFilter con un lado de ~60 px sobre la foto completa tardaba más de un minuto por foto)
+        f = 4
+        chica = m.resize((max(1, w // f), max(1, h // f)), Image.BILINEAR)
+        r = max(int(max(h, w) * 0.012), 5) // f * 2 + 1
+        cerca = chica.filter(ImageFilter.MaxFilter(max(3, r))).filter(ImageFilter.GaussianBlur(max(1.0, r / 2.5)))
+        cerca = cerca.resize((w, h), Image.BILINEAR)
         img = Image.composite(img, Image.new("RGB", img.size, (255, 255, 255)), cerca)
 
     caja = img.crop((x0, y0, x1 + 1, y1 + 1))
