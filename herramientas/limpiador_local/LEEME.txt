@@ -1,0 +1,5 @@
+Requisitos (una sola vez):  pip install "rembg[cpu]" pillow numpy
+Uso: doble clic en Limpiador.bat, elegir fotos, esperar. Salen en la carpeta "limpias".
+Subir al panel con la casilla "Limpiar fotos" APAGADA (ya vienen limpias).
+La primera vez descarga el modelo IS-Net (179 MB).
+Nota: limpiar_foto.py es copia de backend/limpiar_foto.py; si se cambia alla, copiarlo aqui.
