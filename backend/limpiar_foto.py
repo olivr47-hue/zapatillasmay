@@ -18,6 +18,8 @@ from PIL import Image, ImageFilter, ImageOps
 MAX_ENTRADA = 3000      # px por lado: más que eso no mejora el resultado y gasta memoria
 UMBRAL_ZAPATO = 28      # diferencia con el fondo (0-255) para considerar que ya es zapato y no sombra
 USAR_IA = os.getenv("LIMPIAR_CON_IA", "0") == "1"   # la silueta del zapato la marca un modelo de IA (IS-Net) en vez de la diferencia de color
+_CURVA_X = [0, 40, 80, 120, 160, 200, 230, 255]
+_CURVA_Y = [0, 47, 96, 144, 186, 222, 244, 255]
 _IA = {"sesion": None, "roto": False}
 _UNA_A_LA_VEZ = threading.Semaphore(1)   # cada foto usa ~220 MB: de una en una para no reventar la memoria del servidor
 BLANCO_EN = 0.94        # lo que esté a ese % del brillo del fondo o más se vuelve blanco puro
@@ -206,11 +208,9 @@ def _limpiar(data, lado, ocupa, sombra):
         out[..., c] = np.clip(a[..., c] / np.maximum(fondos[c], 1.0) * k, 0, 255).astype(np.uint8)
     if usar_ia_mascara:
         # con la silueta de la IA el zapato conserva sus tonos originales (solo se aclara un poco): así un zapato blanco no se funde con el fondo blanco
-        mk = np.asarray(m, dtype=bool)
-        lum = a.mean(2)
-        ref = float(np.percentile(lum[mk], 99.0)) if mk.any() else 255.0
-        g = min(1.30, 247.0 / max(ref, 1.0))
-        zap = np.clip(a * g, 0, 255).astype(np.uint8)
+        # curva de tono promedio aprendida de las ediciones de Photoshop del dueño (sandalia beige y sandalia plata)
+        lut = np.interp(np.arange(256), _CURVA_X, _CURVA_Y).astype(np.float32)
+        zap = lut[np.clip(a, 0, 255).astype(np.uint8)].astype(np.uint8)
         alfa_z = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)[..., None] / 255.0
         out = (zap * alfa_z + out * (1 - alfa_z)).astype(np.uint8)
     del a, fondos
