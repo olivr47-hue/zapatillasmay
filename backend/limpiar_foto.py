@@ -9,6 +9,7 @@ Si la foto NO se parece a ese tipo de foto (fondo no parejo, zapato tocando las 
 ValueError con el motivo y el que llama conserva la foto original: nunca se sube una foto dañada.
 """
 import io
+import os
 import threading
 
 import numpy as np
@@ -16,8 +17,26 @@ from PIL import Image, ImageFilter, ImageOps
 
 MAX_ENTRADA = 3000      # px por lado: más que eso no mejora el resultado y gasta memoria
 UMBRAL_ZAPATO = 28      # diferencia con el fondo (0-255) para considerar que ya es zapato y no sombra
+USAR_IA = os.getenv("LIMPIAR_CON_IA", "0") == "1"   # la silueta del zapato la marca un modelo de IA (IS-Net) en vez de la diferencia de color
+_IA = {"sesion": None, "roto": False}
 _UNA_A_LA_VEZ = threading.Semaphore(1)   # cada foto usa ~220 MB: de una en una para no reventar la memoria del servidor
 BLANCO_EN = 0.94        # lo que esté a ese % del brillo del fondo o más se vuelve blanco puro
+
+
+def _mascara_ia(im):
+    """Silueta del zapato (bool h×w) con IS-Net (rembg). Devuelve None si la IA no está disponible o falla: entonces se usa el método por color."""
+    if _IA["roto"]:
+        return None
+    try:
+        from rembg import remove, new_session
+        if _IA["sesion"] is None:
+            _IA["sesion"] = new_session("isnet-general-use")
+        m = remove(im, session=_IA["sesion"], only_mask=True)
+        return np.asarray(m.convert("L")) > 127
+    except Exception as e:
+        print(f"[limpiar_foto] IA no disponible, se usa el método por color: {e}")
+        _IA["roto"] = True
+        return None
 
 
 def _fondo(a):
@@ -126,6 +145,7 @@ def _limpiar(data, lado, ocupa, sombra):
     im.thumbnail((MAX_ENTRADA, MAX_ENTRADA), Image.LANCZOS)
     a = np.asarray(im, dtype=np.float32)
     h, w, _ = a.shape
+    mia = _mascara_ia(im) if USAR_IA else None
     try:
         fondos, residuo = _fondos(a)
     except ValueError:
@@ -135,6 +155,8 @@ def _limpiar(data, lado, ocupa, sombra):
             raise
         a = np.ascontiguousarray(a[y0:])
         h = a.shape[0]
+        if mia is not None:
+            mia = np.ascontiguousarray(mia[y0:])
         fondos, residuo = _fondos(a)
     claro = np.mean([f.mean() for f in fondos])
     if claro < 150:
@@ -144,9 +166,14 @@ def _limpiar(data, lado, ocupa, sombra):
     dif = np.zeros((h, w), np.float32)
     for c in range(3):
         np.maximum(dif, np.abs(a[..., c] - fondos[c]), out=dif)
-    m = Image.fromarray(((dif > UMBRAL_ZAPATO) * 255).astype(np.uint8))
+    usar_ia_mascara = mia is not None and mia.shape == (h, w)
+    if usar_ia_mascara:
+        m = Image.fromarray((mia * 255).astype(np.uint8))      # silueta de la IA: no depende del color del zapato
+        m = m.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+    else:
+        m = Image.fromarray(((dif > UMBRAL_ZAPATO) * 255).astype(np.uint8))
+        m = m.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))
     del dif
-    m = m.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))
     mm = np.asarray(m) > 127
     cobertura = float(mm.mean())
     if cobertura < 0.02:
@@ -177,6 +204,15 @@ def _limpiar(data, lado, ocupa, sombra):
     k = 255.0 / BLANCO_EN
     for c in range(3):
         out[..., c] = np.clip(a[..., c] / np.maximum(fondos[c], 1.0) * k, 0, 255).astype(np.uint8)
+    if usar_ia_mascara:
+        # con la silueta de la IA el zapato conserva sus tonos originales (solo se aclara un poco): así un zapato blanco no se funde con el fondo blanco
+        mk = np.asarray(m, dtype=bool)
+        lum = a.mean(2)
+        ref = float(np.percentile(lum[mk], 99.0)) if mk.any() else 255.0
+        g = min(1.30, 247.0 / max(ref, 1.0))
+        zap = np.clip(a * g, 0, 255).astype(np.uint8)
+        alfa_z = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)[..., None] / 255.0
+        out = (zap * alfa_z + out * (1 - alfa_z)).astype(np.uint8)
     del a, fondos
     img = Image.fromarray(out)
     if not sombra:
