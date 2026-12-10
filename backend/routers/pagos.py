@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from database import supabase_get, supabase_patch, supabase_post, inventario_ajustar
 from telefonos import a_e164_mx
 from cache import cache_get, cache_set, TTL_PUBLICO
-from security import require_staff
+from security import require_staff, require_admin
 import mercadopago
 import os
 import hashlib
@@ -733,6 +733,33 @@ def _registrar_pago_parcial_mp(pedido_id: str, payment: dict, payment_id, forma:
     except Exception as e_push:
         print(f"[pago parcial] push: {e_push}")
     return "parcial"
+
+
+@router.post("/link-cobro-libre")
+def link_cobro_libre(datos: dict, _admin=Depends(require_admin)):
+    """Link de Mercado Pago por un monto libre, SOLO administradores. No crea pedido, no toca inventario ni finanzas y no lleva
+    notification_url: el negocio no se entera del pago por el ERP (lo ve en su cuenta de Mercado Pago). Sirve para cobrar
+    adeudos anteriores al sistema. La referencia es un UUID nuevo sin pedido, así que aunque llegara algún aviso se ignora."""
+    import uuid
+    try:
+        monto = round(float(datos.get("monto")), 2)
+    except (TypeError, ValueError):
+        return JSONResponse(status_code=400, content={"error": "Monto no válido"})
+    if monto < 10 or monto > 100000:
+        return JSONResponse(status_code=400, content={"error": "El monto debe estar entre $10 y $100,000"})
+    concepto = re.sub(r"\s+", " ", str(datos.get("concepto") or "")).strip()[:120] or "Pago Zapatillas May"
+    try:
+        result = sdk.preference().create({
+            "items": [{"title": concepto, "quantity": 1, "unit_price": monto, "currency_id": "MXN"}],
+            "external_reference": str(uuid.uuid4()),
+            "statement_descriptor": "ZAPATILLAS MAY",
+        })
+        pref = result.get("response") or {}
+        if "init_point" not in pref:
+            return JSONResponse(status_code=502, content={"error": str(pref.get("message") or pref)[:300]})
+        return {"ok": True, "link": pref["init_point"], "monto": monto, "concepto": concepto, "preference_id": pref.get("id")}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:300]})
 
 
 @router.post("/crear-preferencia")

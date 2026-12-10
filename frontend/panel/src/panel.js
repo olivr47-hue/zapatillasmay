@@ -6,6 +6,7 @@ import './fotos-limpias.js'
 import './temu.js'
 import './marketplace-admin.js'
 import './renta-admin.js'
+import './cobro-libre.js'
 import './conexiones.js'
 import './catalogo-pdf.js'
 import './webm-a-ogg.js'
@@ -123,6 +124,7 @@ const modulos = [
   { id: 'historial', icon: '📋', label: 'Historial', section: 'Ventas' },
   { id: 'analisis', icon: '📈', label: 'Analisis', section: 'Ventas' },
   { id: 'finanzas', icon: '💰', label: 'Finanzas', section: 'Finanzas', soloAdmin: true, soloFinanzas: true },
+  { id: 'cobro-libre', icon: '🔗', label: 'Link de cobro libre', section: 'Finanzas', soloAdmin: true },
   { id: 'proveedores', icon: '🏭', label: 'Proveedores', section: 'Finanzas', soloAdmin: true },   // el directorio no muestra dinero: lo ven y dan de alta también quienes no tienen «ver Finanzas»
   { id: 'sucursales', icon: '🏪', label: 'Sucursales', section: 'Configuracion', soloAdmin: true },
   { id: 'empleados', icon: '👤', label: 'Empleados', section: 'Configuracion', soloAdmin: true },
@@ -756,6 +758,7 @@ async function cargarModulo(id) {
     case 'redes': await window.cargarRedes(); break
     case 'marketplace': await window.cargarMarketplace(); break
     case 'prospectos': await window.cargarProspectos(); break
+    case 'cobro-libre': await window.cargarCobroLibre(); break
     case 'conexiones': await window.cargarConexiones(); break
     case 'buen-fin': await cargarBuenFin(); break
     case 'dashboard': content.innerHTML = renderDashboardHTML(); setTimeout(() => cargarDashboard(), 100); break
