@@ -12153,6 +12153,9 @@ window.abrirEstacionEmpaque = async () => {
     E.cola = d.filter(p => window._pedEsPorEnviar(p) && !['walmart', 'amazon'].includes(p.canal)).sort((a, b) => new Date(a.confirmado_at || a.created_at) - new Date(b.confirmado_at || b.created_at))
   }
 
+  // Se diseñó para pantalla de 1920 px de ancho: en monitores más chicos (19", 1366-1600 px) todo se reduce en proporción para que quepa sin desplazarse
+  const _z = () => Math.max(0.6, Math.min(1, window.innerWidth / 1920))
+  const _envolver = (h) => `<div style="zoom:${_z()};display:flex;flex-direction:column;min-height:calc(100vh / ${_z()})">${h}</div>`
   const pintar = () => {
     const lst = lista(), p = lst[E.idx]
     const chip = (v, t) => `<button onclick="_emp.filtro('${v}')" style="padding:10px 20px;border-radius:99px;border:1px solid ${E.filtro === v ? '#f472b6' : '#334155'};background:${E.filtro === v ? '#831843' : 'transparent'};color:#f8fafc;font-size:1.3rem;cursor:pointer;font-family:inherit">${t}</button>`
@@ -12162,7 +12165,7 @@ window.abrirEstacionEmpaque = async () => {
       <span style="display:flex;gap:8px;margin-left:12px">${chip('', 'Todos')}${chip('mayoreo', 'Mayoreo')}${chip('otros', 'Marketplaces y web')}</span>
       <button onclick="_emp.cerrar()" style="margin-left:auto;background:#1e293b;color:#f8fafc;border:none;border-radius:10px;padding:10px 20px;font-size:1.3rem;cursor:pointer;font-family:inherit">Cerrar (Esc)</button></div>`
     if (!p) {
-      ov.innerHTML = cab + `<div style="margin:auto;text-align:center;padding:3rem"><div style="font-size:4rem">🎉</div><h2 style="font-size:2rem;margin:10px 0">No hay pedidos por empacar</h2><p style="color:#94a3b8;font-size:1.1rem">Cuando entre uno nuevo, aparecerá aquí.</p><button onclick="_emp.recargar()" style="margin-top:14px;background:#E91E8C;color:#fff;border:none;border-radius:10px;padding:12px 22px;font-size:1.1rem;cursor:pointer;font-family:inherit">↻ Revisar de nuevo</button></div>`
+      ov.innerHTML = _envolver(cab + `<div style="margin:auto;text-align:center;padding:3rem"><div style="font-size:4rem">🎉</div><h2 style="font-size:2rem;margin:10px 0">No hay pedidos por empacar</h2><p style="color:#94a3b8;font-size:1.1rem">Cuando entre uno nuevo, aparecerá aquí.</p><button onclick="_emp.recargar()" style="margin-top:14px;background:#E91E8C;color:#fff;border:none;border-radius:10px;padding:12px 22px;font-size:1.1rem;cursor:pointer;font-family:inherit">↻ Revisar de nuevo</button></div>`)
       return
     }
     const cli = (p.clientes && p.clientes.nombre) || p.nombre_cliente || 'Sin nombre'
@@ -12188,7 +12191,7 @@ window.abrirEstacionEmpaque = async () => {
     } else if (E.paso === 3) {
       if (esMkt(p)) {
         cuerpo = E.pdfUrl && E.pdfPid === p.id
-          ? `<div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap">${btnG('🖨️ Imprimir de nuevo', "_emp.imprimir()", '#1565c0')}${btnG('Ya la imprimí → Enter', "_emp.sig()")}</div><iframe id="emp-pdf" src="${E.pdfUrl}" style="width:100%;height:58vh;border:0;border-radius:12px;background:#fff"></iframe>`
+          ? `<div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap">${btnG('🖨️ Imprimir de nuevo', "_emp.imprimir()", '#1565c0')}${btnG('Ya la imprimí → Enter', "_emp.sig()")}</div><iframe id="emp-pdf" src="${E.pdfUrl}" style="width:100%;height:${58 / _z()}vh;border:0;border-radius:12px;background:#fff"></iframe>`
           : grande('🖨️', E.cargando ? 'Pidiendo la guía…' : 'Sacar la guía', `Enter pide la guía de ${_e(CANAL[p.canal])} y la imprime sola.`) + (E.cargando ? '' : `<div style="text-align:center">${btnG('Sacar e imprimir guía → Enter', "_emp.sig()")}</div>`)
       } else {
         const opts = ['FedEx', 'Estafeta', 'DHL', 'Paquetexpress', 'otra'].map(x => `<option ${x === E.paq ? 'selected' : ''}>${x}</option>`).join('')
@@ -12211,7 +12214,7 @@ window.abrirEstacionEmpaque = async () => {
       pie = 'Enter = terminar este pedido y pasar al siguiente'
     }
     const aviso = E.aviso ? `<div style="margin:0 22px 10px;padding:14px 18px;border-radius:14px;background:${E.aviso.startsWith('⚠') || E.aviso.startsWith('✖') ? '#7f1d1d' : '#14532d'};font-size:2rem;font-weight:700">${_e(E.aviso)}</div>` : ''
-    ov.innerHTML = cab + encab + barra + aviso + `<div style="padding:6px 22px 18px;flex:1">${cuerpo}</div><div style="padding:12px 22px;border-top:1px solid #1e293b;color:#64748b;display:flex;gap:16px;font-size:1.3rem"><span>${pie}</span><span style="margin-left:auto"><a href="#" onclick="_emp.saltar();return false" style="color:#94a3b8">Saltar este pedido</a></span></div>`
+    ov.innerHTML = _envolver(cab + encab + barra + aviso + `<div style="padding:6px 22px 18px;flex:1">${cuerpo}</div><div style="padding:12px 22px;border-top:1px solid #1e293b;color:#64748b;display:flex;gap:16px;font-size:1.3rem"><span>${pie}</span><span style="margin-left:auto"><a href="#" onclick="_emp.saltar();return false" style="color:#94a3b8">Saltar este pedido</a></span></div>`)
     setTimeout(() => { const a = ov.querySelector('[data-auto]'); if (a) { a.focus(); a.select && a.select() } }, 30)
   }
 
