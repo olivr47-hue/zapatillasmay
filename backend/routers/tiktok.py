@@ -635,6 +635,143 @@ def tiktok_devoluciones(dias: int = 90, crudo: bool = False, _staff=Depends(requ
     return salida
 
 
+# ─── Devoluciones de TikTok por confirmar (igual que Mercado Libre y SHEIN) ──────────────────────────────────────────────────
+# Cuando TikTok da por completada una devolución con envío de regreso, el par debe estar en el negocio: aparece en el panel y la dueña revisa el
+# par y confirma con un clic. Solo entonces se suma al inventario (un par dañado o que no llega no es existencia). Nunca se suma solo.
+_ULT_SYNC_DEV_TK = [0.0]
+_DIAS_RECIENTES_PRIMERA_VEZ = 14     # al activarse, lo completado hace más de esto se marca «historica» (probablemente ya se acomodó a mano)
+
+
+def _items_devolucion_tiktok(x: dict) -> list:
+    """Renglones devueltos -> variante del ERP, por el SKU del vendedor (seller_sku = SKU de la variante)."""
+    cuenta, nombres = {}, {}
+    for li in x.get("return_line_items") or []:
+        sku = (li.get("seller_sku") or "").strip()
+        cuenta[sku] = cuenta.get(sku, 0) + 1
+        nombres.setdefault(sku, (li.get("product_name") or "", li.get("sku_name") or "", li.get("product_image") or {}))
+    items = []
+    for sku, n in cuenta.items():
+        v = None
+        if sku:
+            filas = supabase_get(f"variantes?sku=ilike.{urllib.parse.quote(sku)}&select=id,sku,color,talla,foto_url,producto_id,productos(nombre,sku_interno,imagen_principal)&limit=1") or []
+            v = filas[0] if filas else None
+        p = (v or {}).get("productos") or {}
+        nom = nombres.get(sku) or ("", "", {})
+        foto = (v or {}).get("foto_url") or p.get("imagen_principal") or (nom[2].get("url") if isinstance(nom[2], dict) else None)
+        items.append({"variante_id": v["id"] if v else None, "cantidad": n, "producto": p.get("nombre") or nom[0] or sku,
+                      "sku": p.get("sku_interno"), "color": (v or {}).get("color"), "talla": (v or {}).get("talla"), "foto": foto})
+    return items
+
+
+def _hacer_sync_devoluciones_tiktok(forzar: bool = False) -> dict:
+    resultado = {"revisadas": 0, "nuevas": 0, "por_confirmar": 0, "errores": []}
+    if not forzar and time.time() - _ULT_SYNC_DEV_TK[0] < 3300:
+        resultado["omitido"] = "se revisó hace menos de una hora"
+        return resultado
+    _ULT_SYNC_DEV_TK[0] = time.time()
+    try:
+        ctx, err = _contexto_tienda()
+        if err:
+            resultado["errores"].append({"detalle": "sin conexión con TikTok"})
+            return resultado
+        access, tienda = ctx
+        primera = not (supabase_get("tiktok_devoluciones?select=return_id&limit=1") or [])
+        ahora = int(time.time())
+        r = _tiktok_api("POST", "/return_refund/202309/returns/search", access,
+                        body={"create_time_ge": ahora - 90 * 86400, "create_time_lt": ahora},
+                        extra_params={"page_size": "50", "shop_cipher": tienda.get("cipher", "")})
+        if r.get("code") != 0:
+            resultado["errores"].append({"codigo": r.get("code"), "mensaje": str(r.get("message"))[:200]})
+            return resultado
+        lista = (r.get("data") or {}).get("return_orders") or (r.get("data") or {}).get("returns") or []
+        for x in lista:
+            rid = str(x.get("return_id") or x.get("id") or "")
+            if not rid:
+                continue
+            resultado["revisadas"] += 1
+            estado_tk = x.get("return_status") or x.get("status") or ""
+            if (x.get("return_type") or "") != "RETURN_AND_REFUND" or x.get("is_quick_refund"):
+                continue          # reembolso sin devolver el par (o cambio): no hay par que sumar
+            previa = supabase_get(f"tiktok_devoluciones?return_id=eq.{rid}&select=return_id,estado") or []
+            if previa and previa[0].get("estado") in ("por_confirmar", "sumada", "descartada", "historica"):
+                continue
+            if estado_tk in ("AWAITING_BUYER_SHIP", "BUYER_SHIPPED_ITEM") or "PENDING" in estado_tk:
+                estado = "en_camino"
+            elif estado_tk.endswith("COMPLETE") and x.get("return_tracking_number"):
+                creada = int(x.get("create_time") or 0)
+                reciente = creada >= ahora - _DIAS_RECIENTES_PRIMERA_VEZ * 86400
+                estado = "historica" if (primera and not reciente) else "por_confirmar"
+            else:
+                continue          # cancelada o rechazada
+            items = _items_devolucion_tiktok(x)
+            fila = {"return_id": rid, "order_id": str(x.get("order_id") or ""), "estado": estado, "status_tiktok": estado_tk,
+                    "items": items, "varios": len(items) > 1 or sum(i["cantidad"] for i in items) > 1,
+                    "actualizada_at": __import__("datetime").datetime.utcnow().isoformat() + "Z"}
+            if previa:
+                supabase_patch(f"tiktok_devoluciones?return_id=eq.{rid}", {k: v for k, v in fila.items() if k != "return_id"})
+            else:
+                supabase_post("tiktok_devoluciones", fila)
+                resultado["nuevas"] += 1
+            if estado == "por_confirmar":
+                resultado["por_confirmar"] += 1
+    except Exception as e:
+        resultado["errores"].append({"error_general": str(e)[:300]})
+    return resultado
+
+
+@router.get("/devoluciones/por-confirmar")
+def tiktok_devoluciones_por_confirmar(_staff=Depends(require_staff)):
+    filas = supabase_get("tiktok_devoluciones?estado=in.(por_confirmar,en_camino)&order=detectada_at.desc&select=*") or []
+    return {"por_confirmar": [f for f in filas if f.get("estado") == "por_confirmar"],
+            "en_camino": len([f for f in filas if f.get("estado") == "en_camino"])}
+
+
+@router.post("/devoluciones/sync")
+def tiktok_devoluciones_sync(_staff=Depends(require_staff)):
+    return _hacer_sync_devoluciones_tiktok(forzar=True)
+
+
+@router.post("/devoluciones/{return_id}/confirmar")
+def tiktok_devolucion_confirmar(return_id: str, body: dict = None, _staff=Depends(require_staff)):
+    """El par llegó bien: se suma al inventario. El estado cambia ANTES y de forma condicional (dos clics no suman dos veces). No toca nada en TikTok."""
+    import datetime as _dt
+    from database import inventario_ajustar
+    quien = (_staff or {}).get("email") if isinstance(_staff, dict) else None
+    ganado = supabase_patch(f"tiktok_devoluciones?return_id=eq.{urllib.parse.quote(return_id)}&estado=eq.por_confirmar",
+                            {"estado": "sumada", "resuelta_at": _dt.datetime.utcnow().isoformat() + "Z", "resuelta_por": quien})
+    if not ganado:
+        return JSONResponse(status_code=409, content={"error": "Esa devolución ya se resolvió o no está por confirmar"})
+    fila = ganado[0]
+    sumadas = 0
+    for it in fila.get("items") or []:
+        vid, cant = it.get("variante_id"), int(it.get("cantidad") or 0)
+        if not vid or cant <= 0:
+            continue
+        filas = supabase_get(f"inventario?variante_id=eq.{vid}&select=sucursal_id,cantidad&order=cantidad.desc")
+        if not filas:
+            continue
+        inventario_ajustar(vid, filas[0]["sucursal_id"], cant)
+        supabase_post("movimientos_inventario", {
+            "variante_id": vid, "sucursal_id": filas[0]["sucursal_id"], "tipo": "entrada", "cantidad": cant,
+            "motivo": f"Devolución TikTok ({return_id}, orden {fila.get('order_id')})",
+        })
+        sumadas += cant
+    return {"ok": True, "sumadas": sumadas}
+
+
+@router.post("/devoluciones/{return_id}/descartar")
+def tiktok_devolucion_descartar(return_id: str, body: dict = None, _staff=Depends(require_staff)):
+    import datetime as _dt
+    body = body or {}
+    quien = (_staff or {}).get("email") if isinstance(_staff, dict) else None
+    nota = " ".join(str(body.get("nota") or "").split())[:300] or None
+    ok = supabase_patch(f"tiktok_devoluciones?return_id=eq.{urllib.parse.quote(return_id)}&estado=eq.por_confirmar",
+                        {"estado": "descartada", "resuelta_at": _dt.datetime.utcnow().isoformat() + "Z", "resuelta_por": quien, "nota": nota})
+    if not ok:
+        return JSONResponse(status_code=409, content={"error": "Esa devolución ya se resolvió o no está por confirmar"})
+    return {"ok": True}
+
+
 @router.get("/finanzas")
 def tiktok_finanzas(crudo: bool = False, _staff=Depends(require_staff)):
     """Estados de cuenta (liquidaciones) recientes de TikTok Shop."""

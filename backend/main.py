@@ -500,6 +500,14 @@ def _loop_shein_ventas():
             print(f"[shein-devoluciones] Error en loop: {e}")
             _se.mal("shein", "devoluciones", e, 60)
         try:
+            # devoluciones de TikTok: cada ~hora (la función se salta las vueltas intermedias); solo avisa en el panel
+            from routers.tiktok import _hacer_sync_devoluciones_tiktok
+            r3 = _hacer_sync_devoluciones_tiktok()
+            if r3.get("por_confirmar"):
+                print(f"[tiktok-devoluciones] Por confirmar: {r3['por_confirmar']}")
+        except Exception as e:
+            print(f"[tiktok-devoluciones] Error en loop: {e}")
+        try:
             # estado de revisión de SHEIN (rechazados / negociaciones de precio): se deja calculado para el aviso del dashboard
             from routers.shein import _refrescar_revision_shein
             _refrescar_revision_shein()

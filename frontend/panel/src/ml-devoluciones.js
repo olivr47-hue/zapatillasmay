@@ -9,6 +9,8 @@ const CANALES = [
     url: (id, accion) => `/ml/devoluciones/${encodeURIComponent(id)}/${accion}` },
   { canal: 'shein', nombre: 'SHEIN', lista: '/shein/devoluciones', sync: '/shein/devoluciones/sync', id: (d) => d.return_no, ref: (d) => `Devolución ${d.return_no}${d.order_no ? ' · orden ' + d.order_no : ''}`,
     url: (id, accion) => `/shein/devoluciones/${encodeURIComponent(id)}/${accion}` },
+  { canal: 'tiktok', nombre: 'TikTok', lista: '/tiktok/devoluciones/por-confirmar', sync: '/tiktok/devoluciones/sync', id: (d) => d.return_id, ref: (d) => `Devolución ${d.return_id}${d.order_id ? ' · orden ' + d.order_id : ''}`,
+    url: (id, accion) => `/tiktok/devoluciones/${encodeURIComponent(id)}/${accion}` },
 ]
 const porCanal = (c) => CANALES.find(x => x.canal === c)
 
@@ -59,7 +61,7 @@ window.abrirDevolucionesML = async function () {
   m.innerHTML = `<div style="background:#f8fafc;border-radius:14px;max-width:560px;width:100%;max-height:86vh;overflow:auto;padding:18px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h3 style="margin:0;font-size:1.05rem">↩️ Devoluciones por confirmar</h3>
       <button type="button" data-cerrar style="border:0;background:none;font-size:1.4rem;cursor:pointer">×</button></div>
-    <p style="font-size:0.8rem;color:#64748b;margin:0 0 10px">Pares que ya llegaron de regreso (Mercado Libre y SHEIN). Revísalos y confirma: solo los que llegan bien se suman al inventario.</p>
+    <p style="font-size:0.8rem;color:#64748b;margin:0 0 10px">Pares que ya llegaron de regreso (Mercado Libre, SHEIN y TikTok). Revísalos y confirma: solo los que llegan bien se suman al inventario.</p>
     <div id="devml-lista"><p style="color:#94a3b8;font-size:0.85rem">Cargando…</p></div>
     <div style="margin-top:8px;text-align:right"><button type="button" id="devml-revisar" style="cursor:pointer;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 10px;font-size:0.78rem">🔄 Revisar ahora</button></div></div>`
   document.body.appendChild(m)

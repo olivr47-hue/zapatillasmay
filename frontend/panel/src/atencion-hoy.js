@@ -32,7 +32,7 @@ window.pintarAtencionHoy = async function (contenedor) {
   }
   card.innerHTML = '<p style="margin:0;color:#94a3b8;font-size:0.85rem">Revisando qué necesita tu atención…</p>'
   window._ordenarTarjetasDash()
-  const [tareas, enviar, cxp, solic, correo, devml, devsh, shrev] = await Promise.allSettled([
+  const [tareas, enviar, cxp, solic, correo, devml, devsh, shrev, devtk] = await Promise.allSettled([
     get('/chatbot/tareas-equipo'),
     get('/pedidos/por-enviar-resumen'),
     veFinanzas() ? get('/finanzas/cuentas-por-pagar') : Promise.reject(),
@@ -41,6 +41,7 @@ window.pintarAtencionHoy = async function (contenedor) {
     esAdmin() ? get('/ml/devoluciones') : Promise.reject(),
     esAdmin() ? get('/shein/devoluciones') : Promise.reject(),
     esAdmin() ? get('/shein/revision/resumen') : Promise.reject(),
+    esAdmin() ? get('/tiktok/devoluciones/por-confirmar') : Promise.reject(),
   ])
   const ok = (r) => r.status === 'fulfilled' ? r.value : null
   const tiles = []
@@ -65,10 +66,10 @@ window.pintarAtencionHoy = async function (contenedor) {
   const M = ok(correo)
   if (M && M.count != null) tiles.push({ ir: 'correo', icono: '✉️', n: M.count, titulo: 'Correos sin leer', sub: M.count ? 'En el buzón' : 'Buzón al día', urgente: false })
 
-  const D = ok(devml), D2 = ok(devsh)
+  const D = ok(devml), D2 = ok(devsh), D3 = ok(devtk)
   const SR = ok(shrev)
   if (SR && SR.disponible) { const n = (SR.negociaciones_pendientes || 0) + (SR.rechazados || 0); tiles.push({ ir: 'sheinrev', icono: '🛍️', n, titulo: 'SHEIN por revisar', sub: n ? `${SR.negociaciones_pendientes || 0} negociación(es) de precio · ${SR.rechazados || 0} rechazado(s)` : 'Todo al día en SHEIN', urgente: (SR.negociaciones_pendientes || 0) > 0 }) }
-  const dev = [D, D2].filter(x => x && Array.isArray(x.por_confirmar))
+  const dev = [D, D2, D3].filter(x => x && Array.isArray(x.por_confirmar))
   if (dev.length) { const n = dev.reduce((a, x) => a + x.por_confirmar.length, 0), c = dev.reduce((a, x) => a + (x.en_camino || 0), 0); tiles.push({ ir: 'devml', icono: '↩️', n, titulo: 'Devoluciones por confirmar', sub: n ? 'Llegaron: revisa y suma al inventario' : (c ? `${c} en camino hacia ti` : 'Sin devoluciones por confirmar'), urgente: true }) }
 
   const pendientes = tiles.filter(t => t.n > 0).length
