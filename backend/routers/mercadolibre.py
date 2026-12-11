@@ -192,7 +192,10 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
         if not up:
             return r
         # ML pide la lista de ubicaciones: se lee la que ya tiene el producto y se cambia solo su cantidad
-        actual = _ml_abrir("GET", f"/user-products/{up}/stock") or {}
+        try:
+            actual = _ml_abrir("GET", f"/user-products/{up}/stock") or {}
+        except urllib.error.HTTPError:
+            actual = {}   # 404 «stock-locations not found»: aún no tiene stock cargado
         locs = [dict(l) for l in (actual.get("locations") or []) if isinstance(l, dict)]
         if not locs:
             locs = [{"type": "seller_warehouse", "quantity": cantidad}]
