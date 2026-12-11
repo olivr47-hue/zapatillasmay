@@ -3127,7 +3127,7 @@ def ml_consulta(ruta: str, _admin=Depends(require_admin)):
     """SOLO LECTURA. Pasa una consulta GET a la API de MercadoLibre y devuelve la respuesta tal cual (para ver su formato).
     Solo rutas de lectura conocidas; nunca escribe."""
     ruta = (ruta or "").strip()
-    if not ruta.startswith("/") or ".." in ruta or not any(ruta.startswith(pre) for pre in ("/visits", "/items", "/item/", "/users", "/trends", "/orders/search", "/post-purchase/v1/claims/search")):
+    if not ruta.startswith("/") or ".." in ruta or not any(ruta.startswith(pre) for pre in ("/visits", "/items", "/item/", "/users", "/moderations/infractions", "/moderations/restrictions", "/trends", "/orders/search", "/post-purchase/v1/claims/search")):
         return JSONResponse(status_code=400, content={"error": "Ruta no permitida"})
     try:
         return _ml_abrir("GET", ruta)
