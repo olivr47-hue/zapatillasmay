@@ -2092,6 +2092,26 @@ def cambiar_categoria_item(item_id: str, body: dict, _admin=Depends(require_admi
     return {"item_id": item_id, "category_id": res.get("category_id"), "status": res.get("status"), "sub_status": res.get("sub_status")}
 
 
+@router.post("/stock-item/{item_id}")
+def stock_item(item_id: str, body: dict, _admin=Depends(require_admin)):
+    """Pone la cantidad de UNA publicación (por la vía que ML admita) y, si sigue pausada por falta de stock, la activa.
+    Body: { "cantidad": 4, "activar": true }"""
+    try:
+        cant = int(body.get("cantidad"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"error": "cantidad requerida"})
+    r1 = ml_poner_cantidad(item_id, cant)
+    if isinstance(r1, dict) and r1.get("error"):
+        return JSONResponse(status_code=400, content={"paso": "cantidad", "error": r1.get("error"), "causa": r1.get("cause")})
+    est = ml_get(f"/items/{item_id}?attributes=status,sub_status,available_quantity")
+    if body.get("activar") and est.get("status") == "paused":
+        r2 = ml_put(f"/items/{item_id}", {"status": "active"})
+        if isinstance(r2, dict) and r2.get("error"):
+            return JSONResponse(status_code=400, content={"paso": "activar", "error": r2.get("error"), "causa": r2.get("cause"), "estado": est})
+        est = ml_get(f"/items/{item_id}?attributes=status,sub_status,available_quantity")
+    return {"item_id": item_id, "cantidad": r1, "estado": est}
+
+
 @router.post("/actualizar-sku/{item_id}")
 def actualizar_sku_item(item_id: str, body: dict):
     """Corrige el SELLER_SKU de una publicacion ya activa (ej. arreglar un
