@@ -192,10 +192,16 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
         if not up:
             return r
         # ML pide la lista de ubicaciones: se lee la que ya tiene el producto y se cambia solo su cantidad
+        version = "0"   # sin ubicaciones cargadas aún
+        actual = {}
         try:
-            actual = _ml_abrir("GET", f"/user-products/{up}/stock") or {}
+            rq = urllib.request.Request(f"{ML_BASE}/user-products/{up}/stock", headers=ml_headers(), method="GET")
+            with urllib.request.urlopen(rq, timeout=30) as rs:
+                version = rs.headers.get("x-version") or version
+                actual = json.loads(rs.read()) or {}
         except urllib.error.HTTPError:
-            actual = {}   # 404 «stock-locations not found»: aún no tiene stock cargado
+            pass   # 404 «stock-locations not found»
+        # ML pide la lista de ubicaciones: se lee la que ya tiene el producto y se cambia solo su cantidad
         locs = [dict(l) for l in (actual.get("locations") or []) if isinstance(l, dict)]
         if not locs:
             # Sin ubicaciones cargadas: se usa el almacén del vendedor (el mismo que tienen las publicaciones que ya muestran stock)
@@ -204,7 +210,11 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
         for l in locs:
             if l.get("type", "seller_warehouse") == "seller_warehouse":
                 l["quantity"] = cantidad
-        _ml_abrir("PUT", f"/user-products/{up}/stock/type/seller_warehouse", {"locations": locs})
+        h = ml_headers(); h["x-version"] = str(version)
+        rq = urllib.request.Request(f"{ML_BASE}/user-products/{up}/stock/type/seller_warehouse",
+                                    data=json.dumps({"locations": locs}).encode(), headers=h, method="PUT")
+        with urllib.request.urlopen(rq, timeout=30) as rs:
+            rs.read()
         return {"ok": True, "via": "seller_warehouse"}
     except urllib.error.HTTPError as e:
         try:
