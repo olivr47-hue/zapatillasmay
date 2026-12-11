@@ -12338,8 +12338,19 @@ window.abrirEstacionEmpaque = async () => {
   function tecla(e) {
     const t = e.target, enCampo = t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)
     if (e.key === 'Escape') { e.preventDefault(); cerrar(); return }
-    if (enCampo) return
+    if (enCampo) {
+      // en el campo de guía/escaneo vacío la flecha ← también regresa (con texto escrito sigue moviendo el cursor)
+      if (e.key === 'ArrowLeft' && t.tagName === 'INPUT' && !t.value && window._emp) { e.preventDefault(); window._emp.atras() }
+      return
+    }
     if (e.key === 'Enter') { e.preventDefault(); sig() }
+    else if (E.paso === 2 && ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.key)) {
+      // En «¿Cómo lo empacas?» las flechas recorren Emplaye / Bolsa / Caja; ← o ↑ estando en la primera (o sin elegir) regresa al paso anterior
+      e.preventDefault()
+      const ops = ['emplaye', 'bolsa', 'caja'], i = ops.indexOf(E.emp), sube = e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+      if (sube) { if (i <= 0) window._emp && window._emp.atras(); else window._emp.empaque(ops[i - 1]) }
+      else window._emp.empaque(ops[Math.min(i + 1, ops.length - 1)])
+    }
     else if (e.key === 'ArrowLeft' || e.key === 'Backspace') { e.preventDefault(); window._emp && window._emp.atras() }
     else if (E.paso === 2 && ['1', '2', '3'].includes(e.key)) { window._emp.empaque(['emplaye', 'bolsa', 'caja'][+e.key - 1]) }
   }
