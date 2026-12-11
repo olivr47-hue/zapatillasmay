@@ -198,7 +198,9 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
             actual = {}   # 404 «stock-locations not found»: aún no tiene stock cargado
         locs = [dict(l) for l in (actual.get("locations") or []) if isinstance(l, dict)]
         if not locs:
-            locs = [{"type": "seller_warehouse", "quantity": cantidad}]
+            # Sin ubicaciones cargadas: se usa el almacén del vendedor (el mismo que tienen las publicaciones que ya muestran stock)
+            locs = [{"type": "seller_warehouse", "store_id": os.getenv("ML_STORE_ID", "59968646"),
+                     "network_node_id": os.getenv("ML_NETWORK_NODE_ID", "MXP381682237N42D"), "quantity": cantidad}]
         for l in locs:
             if l.get("type", "seller_warehouse") == "seller_warehouse":
                 l["quantity"] = cantidad
