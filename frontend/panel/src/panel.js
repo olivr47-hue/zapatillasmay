@@ -12191,7 +12191,7 @@ window.abrirEstacionEmpaque = async () => {
     } else if (E.paso === 3) {
       if (esMkt(p)) {
         cuerpo = E.pdfUrl && E.pdfPid === p.id
-          ? `<div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap">${btnG('🖨️ Imprimir de nuevo', "_emp.imprimir()", '#1565c0')}${btnG('Ya la imprimí → Enter', "_emp.sig()")}</div><iframe id="emp-pdf" src="${E.pdfUrl}" style="width:100%;height:${58 / _z()}vh;border:0;border-radius:12px;background:#fff"></iframe>`
+          ? `<div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;flex-wrap:wrap">${btnG('🖨️ Imprimir de nuevo', "_emp.imprimir()", '#1565c0')}${btnG('Ya la imprimí → Enter', "_emp.sig()").replace('<button ', '<button id="emp-ya" data-auto ')}</div><iframe id="emp-pdf" src="${E.pdfUrl}" onload="setTimeout(()=>{const b=document.getElementById('emp-ya');if(b)b.focus()},150)" style="width:100%;height:${58 / _z()}vh;border:0;border-radius:12px;background:#fff"></iframe>`
           : grande('🖨️', E.cargando ? 'Pidiendo la guía…' : 'Sacar la guía', `Enter pide la guía de ${_e(CANAL[p.canal])} y la imprime sola.`) + (E.cargando ? '' : `<div style="text-align:center">${btnG('Sacar e imprimir guía → Enter', "_emp.sig()")}</div>`)
       } else {
         const opts = ['FedEx', 'Estafeta', 'DHL', 'Paquetexpress', 'otra'].map(x => `<option ${x === E.paq ? 'selected' : ''}>${x}</option>`).join('')
@@ -12302,6 +12302,9 @@ window.abrirEstacionEmpaque = async () => {
     imprimir: (auto) => {
       const f = document.getElementById('emp-pdf')
       try { f.contentWindow.focus(); f.contentWindow.print() } catch (e) { if (!auto && E.pdfUrl) window.open(E.pdfUrl, '_blank') }
+      // el PDF y el diálogo de impresión se quedan con el teclado: se devuelve al botón «Ya la imprimí» para que Enter avance
+      const volver = () => { const b = document.getElementById('emp-ya'); if (b) b.focus() }
+      setTimeout(volver, 300); setTimeout(volver, 1500)
     },
     guiaEnter: (v) => {
       v = String(v || '').trim()
