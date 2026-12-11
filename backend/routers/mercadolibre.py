@@ -2042,6 +2042,21 @@ def cerrar_item(item_id: str):
     return {"item_id": item_id, "pasos": pasos}
 
 
+@router.post("/cambiar-categoria/{item_id}")
+def cambiar_categoria_item(item_id: str, body: dict, _admin=Depends(require_admin)):
+    """Cambia la categoria de UNA publicacion (para las que ML marca 'estaba en una categoria incorrecta').
+    Body: { "category_id": "MLM192717" }. Devuelve el estado de la publicacion despues del cambio."""
+    cat = (body.get("category_id") or "").strip()
+    if not cat.startswith("MLM"):
+        return JSONResponse(status_code=400, content={"error": "category_id requerido (MLM...)"})
+    try:
+        res = ml_put(f"/items/{item_id}", {"category_id": cat})
+    except Exception as e:
+        return JSONResponse(status_code=400, content={"error": str(getattr(e, "detail", e))[:600]})
+    cache_invalidate("ml_items")
+    return {"item_id": item_id, "category_id": res.get("category_id"), "status": res.get("status"), "sub_status": res.get("sub_status")}
+
+
 @router.post("/actualizar-sku/{item_id}")
 def actualizar_sku_item(item_id: str, body: dict):
     """Corrige el SELLER_SKU de una publicacion ya activa (ej. arreglar un
