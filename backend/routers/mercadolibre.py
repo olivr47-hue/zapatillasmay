@@ -191,7 +191,15 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
         up = user_product_id or (_ml_abrir("GET", f"/items/{item_id}?attributes=user_product_id") or {}).get("user_product_id")
         if not up:
             return r
-        _ml_abrir("PUT", f"/user-products/{up}/stock/type/seller_warehouse", {"quantity": cantidad})
+        # ML pide la lista de ubicaciones: se lee la que ya tiene el producto y se cambia solo su cantidad
+        actual = _ml_abrir("GET", f"/user-products/{up}/stock") or {}
+        locs = [dict(l) for l in (actual.get("locations") or []) if isinstance(l, dict)]
+        if not locs:
+            locs = [{"type": "seller_warehouse", "quantity": cantidad}]
+        for l in locs:
+            if l.get("type", "seller_warehouse") == "seller_warehouse":
+                l["quantity"] = cantidad
+        _ml_abrir("PUT", f"/user-products/{up}/stock/type/seller_warehouse", {"locations": locs})
         return {"ok": True, "via": "seller_warehouse"}
     except urllib.error.HTTPError as e:
         try:
@@ -3166,7 +3174,7 @@ def ml_consulta(ruta: str, _admin=Depends(require_admin)):
     """SOLO LECTURA. Pasa una consulta GET a la API de MercadoLibre y devuelve la respuesta tal cual (para ver su formato).
     Solo rutas de lectura conocidas; nunca escribe."""
     ruta = (ruta or "").strip()
-    if not ruta.startswith("/") or ".." in ruta or not any(ruta.startswith(pre) for pre in ("/visits", "/items", "/item/", "/users", "/moderations/infractions", "/moderations/restrictions", "/trends", "/orders/search", "/post-purchase/v1/claims/search")):
+    if not ruta.startswith("/") or ".." in ruta or not any(ruta.startswith(pre) for pre in ("/visits", "/items", "/item/", "/users", "/moderations/infractions", "/moderations/restrictions", "/user-products", "/trends", "/orders/search", "/post-purchase/v1/claims/search")):
         return JSONResponse(status_code=400, content={"error": "Ruta no permitida"})
     try:
         return _ml_abrir("GET", ruta)
