@@ -181,6 +181,28 @@ def ml_put(path: str, data: dict):
             body_err = {}
         return {"error": body_err.get("message", str(e)), "cause": body_err.get("cause")}
 
+def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
+    """Cambia el stock de una publicación. Las publicaciones nuevas (modelo de «producto de usuario») no admiten available_quantity:
+    ML contesta 'not updatable for multi warehouse seller' y el stock se manda al almacén del vendedor. Prueba primero lo normal."""
+    r = ml_put(f"/items/{item_id}", {"available_quantity": cantidad})
+    if not (r and "error" in r and "multi warehouse" in json.dumps(r, default=str)):
+        return r
+    try:
+        up = user_product_id or (_ml_abrir("GET", f"/items/{item_id}?attributes=user_product_id") or {}).get("user_product_id")
+        if not up:
+            return r
+        _ml_abrir("PUT", f"/user-products/{up}/stock/type/seller_warehouse", {"quantity": cantidad})
+        return {"ok": True, "via": "seller_warehouse"}
+    except urllib.error.HTTPError as e:
+        try:
+            cuerpo = e.read().decode(errors="ignore")[:300]
+        except Exception:
+            cuerpo = ""
+        return {"error": f"stock almacén {e.code}: {cuerpo}"}
+    except Exception as e:
+        return {"error": f"stock almacén: {e}"}
+
+
 def ml_post(path: str, data: dict):
     try:
         return _ml_abrir("POST", path, data)
@@ -995,7 +1017,7 @@ def _hacer_sync_inner():
                     qty_p = stock_erp.get(sku_p) if sku_p else None
                     if qty_p and qty_p > 0:
                         try:
-                            r1 = ml_put(f"/items/{it['item_id']}", {"available_quantity": qty_p})
+                            r1 = ml_poner_cantidad(it["item_id"], qty_p)
                             if r1 and "error" in r1:
                                 errores.append({"item": it["item_id"], "sku": sku_p, "error": str(r1)})
                                 continue
@@ -1020,9 +1042,9 @@ def _hacer_sync_inner():
                 continue
             if it.get("variation_id"):
                 body = {"variations": [{"id": it["variation_id"], "available_quantity": nueva_qty}]}
+                resultado = ml_put(f"/items/{it['item_id']}", body)
             else:
-                body = {"available_quantity": nueva_qty}
-            resultado = ml_put(f"/items/{it['item_id']}", body)
+                resultado = ml_poner_cantidad(it["item_id"], nueva_qty)
             if resultado and "error" not in resultado:
                 actualizados.append({"item": etiqueta, "sku": sku, "antes": it["qty"], "despues": nueva_qty})
             else:
