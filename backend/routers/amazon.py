@@ -164,8 +164,9 @@ def _descontar_inventario_variante_amazon(variante_id: str, cantidad: int):
     if not filas:
         return False
     fila = filas[0]
-    inventario_ajustar(variante_id, fila["sucursal_id"], -cantidad)   # descuento atómico (nunca baja de 0)
+    _aj = inventario_ajustar(variante_id, fila["sucursal_id"], -cantidad)   # descuento atómico (nunca baja de 0)
     supabase_post("movimientos_inventario", {
+        "cantidad_anterior": (_aj or {}).get("anterior"),
         "variante_id": variante_id, "sucursal_id": fila["sucursal_id"],
         "tipo": "salida", "cantidad": -cantidad, "motivo": "Venta Amazon",
     })

@@ -324,8 +324,9 @@ def _descontar(variante_id, cantidad, order_id):
     filas = supabase_get_all(f"inventario?variante_id=eq.{variante_id}&select=sucursal_id,cantidad&order=cantidad.desc")
     if not filas:
         return False
-    inventario_ajustar(variante_id, filas[0]["sucursal_id"], -cantidad)
+    _aj = inventario_ajustar(variante_id, filas[0]["sucursal_id"], -cantidad)
     supabase_post("movimientos_inventario", {
+        "cantidad_anterior": (_aj or {}).get("anterior"),
         "variante_id": variante_id, "sucursal_id": filas[0]["sucursal_id"], "tipo": "salida",
         "cantidad": -cantidad, "motivo": f"Venta TikTok (orden {order_id})",
     })

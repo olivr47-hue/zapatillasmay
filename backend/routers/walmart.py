@@ -399,8 +399,9 @@ def _descontar_inventario_variante_walmart(variante_id: str, cantidad: int):
         return False
     fila = filas[0]
     # descuento ATÓMICO en la función SQL (la sucursal con más stock se eligió arriba)
-    inventario_ajustar(variante_id, fila['sucursal_id'], -cantidad)
+    _aj = inventario_ajustar(variante_id, fila['sucursal_id'], -cantidad)
     supabase_post("movimientos_inventario", {
+        "cantidad_anterior": (_aj or {}).get("anterior"),
         "variante_id": variante_id, "sucursal_id": fila["sucursal_id"],
         # Negativo: el inventario SI se resto bien arriba, pero este registro
         # quedaba guardado en positivo -- en el historial una "salida" se ve

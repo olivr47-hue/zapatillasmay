@@ -750,8 +750,9 @@ def tiktok_devolucion_confirmar(return_id: str, body: dict = None, _staff=Depend
         filas = supabase_get(f"inventario?variante_id=eq.{vid}&select=sucursal_id,cantidad&order=cantidad.desc")
         if not filas:
             continue
-        inventario_ajustar(vid, filas[0]["sucursal_id"], cant)
+        _aj = inventario_ajustar(vid, filas[0]["sucursal_id"], cant)
         supabase_post("movimientos_inventario", {
+            "cantidad_anterior": (_aj or {}).get("anterior"),
             "variante_id": vid, "sucursal_id": filas[0]["sucursal_id"], "tipo": "entrada", "cantidad": cant,
             "motivo": f"Devolución TikTok ({return_id}, orden {fila.get('order_id')})",
         })
