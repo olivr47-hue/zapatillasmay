@@ -210,6 +210,8 @@ def ml_poner_cantidad(item_id: str, cantidad: int, user_product_id: str = None):
         for l in locs:
             if l.get("type", "seller_warehouse") == "seller_warehouse":
                 l["quantity"] = cantidad
+        # ML rechaza los campos de solo lectura (status, country_id...): se manda solo almacén y cantidad
+        locs = [{k: l[k] for k in ("store_id", "network_node_id", "quantity") if k in l} for l in locs]
         h = ml_headers(); h["x-version"] = str(version)
         rq = urllib.request.Request(f"{ML_BASE}/user-products/{up}/stock/type/seller_warehouse",
                                     data=json.dumps({"locations": locs}).encode(), headers=h, method="PUT")
