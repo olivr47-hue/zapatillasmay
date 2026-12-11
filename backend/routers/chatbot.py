@@ -179,6 +179,12 @@ def construir_catalogo(productos, mayorista=False):
             catalogo += f" [{p['categoria']}]"
         if p.get('tallas_disponibles'):
             catalogo += f" | Tallas: {', '.join(p['tallas_disponibles'])}"
+        elif p.get('tallas_disponibles') == []:
+            catalogo += " | AGOTADO (sin existencia en ninguna talla ni color: no lo ofrezcas)"
+        # Existencia real por color y talla (solo cuando el catálogo va recortado; completo serían demasiados tokens)
+        if p.get('existencia_color') and len(productos) <= 40:
+            catalogo += " | EXISTENCIA POR COLOR (única fuente válida para confirmar color+talla): " + "; ".join(
+                f"{c}: {', '.join(ts)}" for c, ts in sorted(p['existencia_color'].items()))
         catalogo += "\n"
     return catalogo
 
@@ -344,7 +350,7 @@ PASO 2 — MOSTRAR COLORES (cuando el cliente muestre interés en un modelo):
 PASO 3 — CONFIRMAR COLOR Y TALLA:
 Cuando el cliente elija color:
 - Confirma el color elegido
-- Pregunta la talla: "¡Perfecto el [color]! ¿Qué talla usas? Manejamos del 22 al 27 👟"
+- Pregunta la talla: "¡Perfecto el [color]! ¿Qué talla usas? 👟" (NO digas un rango de tallas: cada modelo y color tiene las suyas, míralas en EXISTENCIA POR COLOR)
 
 TALLAS — CÓMO ENTENDER LO QUE DICE LA CLIENTA (muy importante):
 - Nuestras tallas son mexicanas, del 22 al 27 (puede haber medias tallas como 23.5). El número que dice la clienta ES la talla: el 26 es el 26, el 23 es el 23.
@@ -353,6 +359,9 @@ TALLAS — CÓMO ENTENDER LO QUE DICE LA CLIENTA (muy importante):
 - Si el número no se entiende o no está entre 22 y 27 ni es un dígito de 2 a 7 (por ejemplo "8", "9" o "10" sin más contexto), NO adivines: dile "Manejamos tallas del 22 al 27 👟 ¿Cuál es la tuya?" (puedes ofrecerle medirse el pie en cm).
 - Si de pronto cambia de talla (por ejemplo pedía una talla y luego escribe otra) o el número es dudoso, NO sigas: pregúntale cuál quiso decir antes de pedir sus datos.
 - NUNCA le digas que su talla "no existe" o que "no llegamos" sin revisar las tallas del catálogo.
+- EXISTENCIA (regla estricta): solo puedes confirmar (con ✅ o diciendo "sí hay") un color y talla que aparezcan en "EXISTENCIA POR COLOR" de ese modelo en el catálogo. Si el color no está listado o la talla no está en ese color, NO lo confirmes ni lo agregues al pedido: dile con claridad que en esa combinación no hay y ofrécele solo lo que sí aparece (otras tallas de ese color, otros colores, u otros modelos del catálogo). Si el modelo dice AGOTADO, no lo ofrezcas. Si te falta la existencia de algo, no la adivines: di que lo revisas con una asesora.
+- Si la clienta pregunta "¿tienes en existencia?", contéstale TÚ con el catálogo (sí hay / no hay, y qué tallas). NUNCA le contestes "la existencia la confirma el sistema al generar el pedido" ni confirmes por cortesía: eso la deja creyendo que sí hay.
+- Si pide recomendaciones en una talla, ofrécele SOLO modelos cuya línea del catálogo incluya esa talla en "Tallas"; si ninguno de los que ves la tiene, dile que lo revisas y mándala al catálogo del sitio o con una asesora.
 
 PASO 4 — TOMAR DATOS DE ENVÍO:
 Cuando tengas modelo + color + talla:
@@ -1529,21 +1538,34 @@ def _tallas_reales_catalogo() -> dict:
     if cached is not None:
         return cached
     try:
-        variantes = supabase_get("variantes?activa=eq.true&select=id,producto_id,talla") or []
-        inventario = supabase_get("inventario?select=variante_id,cantidad") or []
-        inv_map = {i["variante_id"]: (i.get("cantidad") or 0) for i in inventario if i.get("variante_id")}
+        # supabase_get corta en 1,000 filas y hay ~4,600 variantes / ~4,500 filas de inventario: antes Maya veía
+        # el stock de solo una fracción (y en orden arbitrario) y confirmaba tallas/colores que no existían.
+        variantes = supabase_get_all("variantes?activa=eq.true&select=id,producto_id,talla,color") or []
+        inventario = supabase_get_all("inventario?select=variante_id,cantidad") or []
+        inv_map: dict = {}
+        for i in inventario:
+            if i.get("variante_id"):
+                inv_map[i["variante_id"]] = inv_map.get(i["variante_id"], 0) + (i.get("cantidad") or 0)   # suma de todas las sucursales
         tallas_por_producto: dict = {}
+        colores_por_producto: dict = {}
         for v in variantes:
             pid = v.get("producto_id")
             talla = (v.get("talla") or "").strip()
             if not pid or not talla or inv_map.get(v.get("id"), 0) <= 0:
                 continue
             tallas_por_producto.setdefault(pid, set()).add(talla)
+            color = (v.get("color") or "").strip().upper()
+            if color:
+                colores_por_producto.setdefault(pid, {}).setdefault(color, set()).add(talla)
+        _orden = lambda t: _TALLAS_ORDEN.index(t) if t in _TALLAS_ORDEN else 99
         resultado = {
-            pid: sorted(tallas, key=lambda t: _TALLAS_ORDEN.index(t) if t in _TALLAS_ORDEN else 99)
+            pid: sorted(tallas, key=_orden)
             for pid, tallas in tallas_por_producto.items()
         }
         cache_set(cache_key, resultado, ttl=TTL_STOCK)
+        cache_set("chatbot_existencia_color", {
+            pid: {c: sorted(ts, key=_orden) for c, ts in cols.items()} for pid, cols in colores_por_producto.items()
+        }, ttl=TTL_STOCK)
         return resultado
     except Exception as e:
         print(f"[catalogo] Error calculando tallas reales: {e}")
@@ -1605,9 +1627,16 @@ def _sistema_wa(from_number, consulta, historial=None):
 def cargar_catalogo():
     productos = supabase_get("productos?activo=eq.true&select=id,sku_interno,nombre,precio_menudeo,precio_mayoreo3,precio_mayoreo6,precio_corrida,es_oferta,categoria,nuevo,corrida_activa,tallas_disponibles,imagen_principal,altura_tacon,tipo_tacon,ocasion,material") or []
     tallas_reales = _tallas_reales_catalogo()
+    existencia = cache_get("chatbot_existencia_color") or {}
     for p in productos:
         if p.get("id") in tallas_reales:
-            p["tallas_disponibles"] = tallas_reales[p["id"]]  # puede quedar [] si se agotó todo
+            p["tallas_disponibles"] = tallas_reales[p["id"]]
+        elif tallas_reales:
+            # El cálculo sí corrió y este producto no tiene ni un par: está agotado. Antes se quedaba con la columna vieja
+            # de la tabla (con tallas que ya no hay) y Maya lo ofrecía.
+            p["tallas_disponibles"] = []
+        if p.get("id") in existencia:
+            p["existencia_color"] = existencia[p["id"]]
     return productos
 
 def _procesar_audio_wa(mensaje_data: dict, from_number: str) -> tuple:

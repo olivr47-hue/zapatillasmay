@@ -124,6 +124,10 @@ def puntuar(p: dict, consulta: str, historial_codigos: set, colores_producto: se
     for t in toks:
         if t in _MATERIALES and (t in nombre_w or t in mat):
             pts += 8
+    # talla pedida (22 a 27, con medias): los modelos que sí la tienen en existencia suben; así "recomiéndame en 22.5" ve esos y no otros
+    tallas_q = set(re.findall(r"(?<![\d.])(2[2-7](?:\.5)?)(?![\d])", (consulta or "").replace(",", ".")))
+    if tallas_q and any(t in (p.get("tallas_disponibles") or []) for t in tallas_q):
+        pts += 40
     if pts > 0 and p.get("nuevo"):
         pts += 2
     return pts
