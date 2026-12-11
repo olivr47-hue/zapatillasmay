@@ -2053,6 +2053,8 @@ def cambiar_categoria_item(item_id: str, body: dict, _admin=Depends(require_admi
         res = ml_put(f"/items/{item_id}", {"category_id": cat})
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(getattr(e, "detail", e))[:600]})
+    if isinstance(res, dict) and res.get("error"):
+        return JSONResponse(status_code=400, content={"error": res.get("error"), "causa": res.get("cause")})
     cache_invalidate("ml_items")
     return {"item_id": item_id, "category_id": res.get("category_id"), "status": res.get("status"), "sub_status": res.get("sub_status")}
 
