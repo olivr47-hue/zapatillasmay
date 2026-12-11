@@ -18,11 +18,12 @@ from PIL import Image, ImageFilter, ImageOps
 MAX_ENTRADA = 3000      # px por lado: más que eso no mejora el resultado y gasta memoria
 UMBRAL_ZAPATO = 28      # diferencia con el fondo (0-255) para considerar que ya es zapato y no sombra
 USAR_IA = os.getenv("LIMPIAR_CON_IA", "0") == "1"   # la silueta del zapato la marca un modelo de IA (IS-Net) en vez de la diferencia de color
-# curva de luminosidad del zapato (modo IA), calibrada con una sandalia dorada: foto de la cámara vs edición de Photoshop del dueño (2026-12-11).
-# La anterior (promedio de beige y plata) dejaba los metálicos opacos y verdosos; esta sube medios y luces como lo hace él.
-_CURVA_X = [0, 23, 47, 66, 82, 100, 125, 150, 163, 178, 200, 230, 255]
-_CURVA_Y = [0, 21, 57, 85, 108, 131, 168, 201, 219, 234, 249, 254, 255]
-VIVOS = 1.18            # saturación extra del zapato: los "vivos" (dorados, rojos, rosas) se ven opacos si solo se sube la luz
+# curva de luminosidad del zapato (modo IA). Se aplica DESPUÉS de normalizar la foto con su propio fondo (fondo = 235), así no depende de la
+# exposición ni del balance de blancos de la cámara de ese día. Calibrada con una sandalia dorada: cámara vs edición de Photoshop del dueño (2026-12-11).
+_CURVA_X = [0, 26, 51, 72, 87, 102, 122, 148, 173, 187, 201, 235, 255]
+_CURVA_Y = [0, 21, 53, 77, 96, 115, 136, 168, 196, 215, 224, 245, 255]
+NIVEL_FONDO = 235.0     # a qué nivel se lleva el fondo al normalizar (el zapato se mide contra él)
+VIVOS = 1.15            # saturación extra del zapato: los "vivos" (dorados, rojos, rosas) se ven opacos si solo se sube la luz
 _IA = {"sesion": None, "roto": False}
 _UNA_A_LA_VEZ = threading.Semaphore(1)   # cada foto usa ~220 MB: de una en una para no reventar la memoria del servidor
 BLANCO_EN = 0.94        # lo que esté a ese % del brillo del fondo o más se vuelve blanco puro
@@ -164,7 +165,7 @@ def _limpiar(data, lado, ocupa, sombra):
             mia = np.ascontiguousarray(mia[y0:])
         fondos, residuo = _fondos(a)
     claro = np.mean([f.mean() for f in fondos])
-    if claro < 150:
+    if claro < 110:      # una toma subexpuesta (fondo gris medio) sí se acepta: la foto se normaliza con su propio fondo
         raise ValueError("el fondo es oscuro: la limpieza es para fondos blancos o gris claro")
 
     # zapato = lo que se aleja del fondo (la sombra suave queda bajo el umbral)
@@ -212,14 +213,16 @@ def _limpiar(data, lado, ocupa, sombra):
     if usar_ia_mascara:
         # con la silueta de la IA el zapato conserva sus tonos originales (solo se aclara un poco): así un zapato blanco no se funde con el fondo blanco
         # curva de tono promedio aprendida de las ediciones de Photoshop del dueño (sandalia beige y sandalia plata)
-        # la curva se aplica a la luminosidad y el color se escala con ella (así no se cambia el tono), y luego se avivan los colores
+        # 1) normalizar: cada canal entre su fondo estimado (quita el tinte de la cámara y deja el fondo en el mismo nivel siempre)
+        # 2) la curva se aplica a la luminosidad y el color se escala con ella (no cambia el tono); 3) se avivan los colores
+        norm = np.stack([a[..., c] / np.maximum(fondos[c], 1.0) * NIVEL_FONDO for c in range(3)], -1)
         lut = np.interp(np.arange(256), _CURVA_X, _CURVA_Y).astype(np.float32)
-        lum = a.mean(2, keepdims=True)
+        lum = norm.mean(2, keepdims=True)
         nueva = lut[np.clip(lum[..., 0], 0, 255).astype(np.uint8)][..., None]
-        zap_f = a * (nueva / np.maximum(lum, 1.0))
+        zap_f = norm * (nueva / np.maximum(lum, 1.0))
         zap_f = nueva + (zap_f - nueva) * VIVOS
         zap = np.clip(zap_f, 0, 255).astype(np.uint8)
-        del lum, nueva, zap_f
+        del norm, lum, nueva, zap_f
         alfa_z = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)[..., None] / 255.0
         out = (zap * alfa_z + out * (1 - alfa_z)).astype(np.uint8)
     del a, fondos
