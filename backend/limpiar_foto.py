@@ -18,8 +18,11 @@ from PIL import Image, ImageFilter, ImageOps
 MAX_ENTRADA = 3000      # px por lado: más que eso no mejora el resultado y gasta memoria
 UMBRAL_ZAPATO = 28      # diferencia con el fondo (0-255) para considerar que ya es zapato y no sombra
 USAR_IA = os.getenv("LIMPIAR_CON_IA", "0") == "1"   # la silueta del zapato la marca un modelo de IA (IS-Net) en vez de la diferencia de color
-_CURVA_X = [0, 40, 80, 120, 160, 200, 230, 255]
-_CURVA_Y = [0, 47, 96, 144, 186, 222, 244, 255]
+# curva de luminosidad del zapato (modo IA), calibrada con una sandalia dorada: foto de la cámara vs edición de Photoshop del dueño (2026-12-11).
+# La anterior (promedio de beige y plata) dejaba los metálicos opacos y verdosos; esta sube medios y luces como lo hace él.
+_CURVA_X = [0, 23, 47, 66, 82, 100, 125, 150, 163, 178, 200, 230, 255]
+_CURVA_Y = [0, 21, 57, 85, 108, 131, 168, 201, 219, 234, 249, 254, 255]
+VIVOS = 1.18            # saturación extra del zapato: los "vivos" (dorados, rojos, rosas) se ven opacos si solo se sube la luz
 _IA = {"sesion": None, "roto": False}
 _UNA_A_LA_VEZ = threading.Semaphore(1)   # cada foto usa ~220 MB: de una en una para no reventar la memoria del servidor
 BLANCO_EN = 0.94        # lo que esté a ese % del brillo del fondo o más se vuelve blanco puro
@@ -209,8 +212,14 @@ def _limpiar(data, lado, ocupa, sombra):
     if usar_ia_mascara:
         # con la silueta de la IA el zapato conserva sus tonos originales (solo se aclara un poco): así un zapato blanco no se funde con el fondo blanco
         # curva de tono promedio aprendida de las ediciones de Photoshop del dueño (sandalia beige y sandalia plata)
+        # la curva se aplica a la luminosidad y el color se escala con ella (así no se cambia el tono), y luego se avivan los colores
         lut = np.interp(np.arange(256), _CURVA_X, _CURVA_Y).astype(np.float32)
-        zap = lut[np.clip(a, 0, 255).astype(np.uint8)].astype(np.uint8)
+        lum = a.mean(2, keepdims=True)
+        nueva = lut[np.clip(lum[..., 0], 0, 255).astype(np.uint8)][..., None]
+        zap_f = a * (nueva / np.maximum(lum, 1.0))
+        zap_f = nueva + (zap_f - nueva) * VIVOS
+        zap = np.clip(zap_f, 0, 255).astype(np.uint8)
+        del lum, nueva, zap_f
         alfa_z = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)[..., None] / 255.0
         out = (zap * alfa_z + out * (1 - alfa_z)).astype(np.uint8)
     del a, fondos
