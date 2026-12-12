@@ -5341,6 +5341,9 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
           <h3>${mostrarInactivos ? 'Productos desactivados' : categoriaFiltro ? categoriaFiltro.charAt(0).toUpperCase() + categoriaFiltro.slice(1) : 'Productos activos'} (${filtrados.length})</h3>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input class="form-input" id="prod-buscar" placeholder="Buscar producto..." style="max-width:180px" oninput="filtrarProductos()">
+            <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px" title="Fecha en que se dio de alta el modelo">Alta desde <input class="form-input" type="date" id="prod-alta-desde" style="max-width:140px" onchange="filtrarProductos()"></label>
+            <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px">hasta <input class="form-input" type="date" id="prod-alta-hasta" style="max-width:140px" onchange="filtrarProductos()"></label>
+            <span id="prod-contador" style="font-size:0.72rem;color:#94a3b8;white-space:nowrap"></span>
             ${filtrados.length > 0 ? `<button class="btn btn-secondary" id="btn-bulk-prod" onclick="window.toggleModoBulkEdit()" style="display:flex;align-items:center;gap:6px;font-weight:700">✏️ Edición masiva</button>` : ''}
             ${!mostrarInactivos && filtrados.length > 0 ? `<button class="btn btn-secondary" id="btn-anuncio-prod" onclick="window.toggleModoAnuncio()" style="display:flex;align-items:center;gap:6px;font-weight:700">📲 Anunciar modelos</button>` : ''}
             <button class="btn btn-secondary" onclick="abrirNovedadesModelos()" style="display:flex;align-items:center;gap:6px;font-weight:700" title="Elegir qué modelos salen en Novedades y con qué etiqueta (Nuevo / Resurtido)">✨ Novedades</button>
@@ -5362,6 +5365,7 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
               <th>Producto</th>
               <th>SKU</th>
               <th>Categoria</th>
+              <th>Alta</th>
               <th>Menudeo</th>
               <th>Estado</th>
               <th>Acciones</th>
@@ -5369,7 +5373,7 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
           </thead>
           <tbody>
             ${filtrados.length === 0
-              ? '<tr><td colspan="8" style="text-align:center;color:#888;padding:2rem">No hay productos</td></tr>'
+              ? '<tr><td colspan="9" style="text-align:center;color:#888;padding:2rem">No hay productos</td></tr>'
               : filtrados.map(p => {
                   const pVars = variantes.filter(v => v.producto_id === p.id && v.activa !== false)
                   const coloresMap = {}
@@ -5379,7 +5383,7 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
                   const coloresList = Object.entries(coloresMap)
 
                   return `
-                    <tr id="prod-row-${p.id}">
+                    <tr id="prod-row-${p.id}" data-alta="${p.created_at ? fechaMX(p.created_at) : ''}">
                       <td class="chk-col-bulk">
                         <input type="checkbox" class="prod-chk-bulk" value="${p.id}" style="width:18px;height:18px;cursor:pointer" onchange="window.actualizarSeleccionBulk()">
                       </td>
@@ -5407,6 +5411,7 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
                       </td>
                       <td><small style="color:#888">${p.sku_interno || '—'}</small></td>
                       <td>${p.categoria || '—'}</td>
+                      <td style="white-space:nowrap;font-size:0.78rem;color:#64748b">${p.created_at ? fechaMX(p.created_at) : '—'}</td>
                       <td>$${p.precio_menudeo}</td>
                       <td><span class="badge ${p.activo ? 'badge-success' : 'badge-danger'}">${p.activo ? 'Activo' : 'Inactivo'}</span></td>
                       <td style="display:flex;gap:4px;flex-wrap:wrap">
@@ -5526,7 +5531,8 @@ window.toggleModoBulkEdit = (forceVal) => {
 }
 
 window.toggleSelectAllBulk = (masterChk) => {
-  document.querySelectorAll('.prod-chk-bulk').forEach(chk => { chk.checked = masterChk.checked })
+  // Solo las filas visibles (respeta búsqueda y fecha de alta)
+  document.querySelectorAll('.prod-chk-bulk').forEach(chk => { const tr = chk.closest('tr'); chk.checked = masterChk.checked && (!tr || tr.style.display !== 'none') })
   window.actualizarSeleccionBulk()
 }
 
@@ -10786,11 +10792,25 @@ window.cargarProductosFiltro = (categoria) => cargarProductos(categoria, false)
 
 window.filtrarProductos = () => {
   const buscar = document.getElementById('prod-buscar').value.toLowerCase()
+  const desde = (document.getElementById('prod-alta-desde') || {}).value || ''
+  const hasta = (document.getElementById('prod-alta-hasta') || {}).value || ''
   const filas = document.querySelectorAll('#content tbody tr')
+  let visibles = 0
   filas.forEach(fila => {
     const texto = fila.textContent.toLowerCase()
-    fila.style.display = texto.includes(buscar) ? '' : 'none'
+    const alta = fila.dataset ? fila.dataset.alta || '' : ''
+    let ok = texto.includes(buscar)
+    if (ok && (desde || hasta)) ok = !!alta && (!desde || alta >= desde) && (!hasta || alta <= hasta)
+    fila.style.display = ok ? '' : 'none'
+    if (ok) visibles++
+    else {
+      // Lo que queda oculto no debe seguir seleccionado: la edición masiva solo toca lo que se ve
+      const c = fila.querySelector('.prod-chk-bulk:checked'); if (c) c.checked = false
+    }
   })
+  const cont = document.getElementById('prod-contador')
+  if (cont) cont.textContent = (buscar || desde || hasta) ? `${visibles} modelo${visibles === 1 ? '' : 's'}` : ''
+  if (window.actualizarSeleccionBulk) window.actualizarSeleccionBulk()
 }
 
 window.toggleProducto = async (id, activo) => {
