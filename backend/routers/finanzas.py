@@ -737,7 +737,7 @@ def reporte_financiero(sucursal_id: str, mes: str = None):
 
             items_validos = [
                 i for i in items
-                if i.get('variante_id') and int(i.get('cantidad') or 0) > 0
+                if i.get('variante_id') and int(i.get('cantidad') or 0) != 0   # los cambios (cantidad negativa) restan: el par devuelto regresa al inventario
             ]
 
             # 2. Todas las variantes necesarias en una sola consulta
@@ -815,7 +815,8 @@ def reporte_financiero(sucursal_id: str, mes: str = None):
 
         # Utilidad basada en ingresos de productos (sin distorsionar con el envío)
         ext = _externas_rango(hace30, fin_mes)   # TikTok importado: suma a las utilidades, no a las ventas
-        utilidad_bruta = total_ventas_productos - cmv + ext["utilidad_real"]
+        # Con lo realmente cobrado (total de los pedidos, ya neto de cambios y rebajas): igual que el Estado de resultados
+        utilidad_bruta = total_ventas - cmv + ext["utilidad_real"]
         utilidad_neta  = utilidad_bruta - total_gastos
 
         desglose_cmv_sorted = sorted(desglose_cmv, key=lambda x: x['subtotal_costo'], reverse=True)
@@ -898,7 +899,7 @@ def tu_utilidad_desglose(sucursal_id: str, mes: str = None):
         items = []
         for k in range(0, len(ids), 150):
             items += supabase_get_all(f"pedido_items?pedido_id=in.({','.join(ids[k:k + 150])})&select=pedido_id,cantidad,variante_id,precio_unitario") or []
-        items = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) > 0]
+        items = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) != 0]   # los cambios (cantidad negativa) restan
         vids = list({i['variante_id'] for i in items})
         vmap = {}
         for k in range(0, len(vids), 150):
@@ -1034,7 +1035,7 @@ def estado_resultados(sucursal_id: str):
                 items = []
                 for _k in range(0, len(ids), 150):
                     items += supabase_get_all(f"pedido_items?pedido_id=in.({','.join(ids[_k:_k + 150])})&select=pedido_id,cantidad,variante_id,precio_unitario") or []
-                items_todos = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) > 0]   # TODAS las ventas del mes, para el costo real del negocio
+                items_todos = [i for i in items if i.get('variante_id') and int(i.get('cantidad') or 0) != 0]   # los cambios (cantidad negativa) restan costo y venta. TODAS las ventas del mes, para el costo real del negocio
                 items = [i for i in items_todos if (_cuenta.get(i.get('pedido_id')) or i.get('pedido_id') in _shein)]
                 vids = list({i['variante_id'] for i in items_todos})
                 vmap = {}
