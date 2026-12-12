@@ -5571,12 +5571,13 @@ window._renderGridEdicionMasiva = (productos) => {
   const content = document.getElementById('content')
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   content.innerHTML = `
-    <div style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div id="bulk-barra" style="position:sticky;top:0;z-index:50;background:var(--bg,#f8fafc);padding:8px 0 4px;box-shadow:0 6px 8px -8px rgba(15,23,42,.25)">
+    <div style="margin-bottom:0.6rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div>
         <h2 style="margin:0 0 4px">✏️ Edición masiva</h2>
         <p style="margin:0;color:#64748b;font-size:0.85rem">${productos.length} producto(s) — modifica lo que necesites en cada fila y guarda todo junto</p>
       </div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;align-items:center">
         <button class="btn btn-secondary" onclick="window.toggleModoBulkEdit(false); window.cargarProductos()">← Volver a Productos</button>
         <button class="btn btn-primary" id="btn-bulk-guardar-grid" style="background:#16a34a;border-color:#16a34a" onclick="window._bulkGuardarGrid()">💾 Guardar cambios</button>
       </div>
@@ -5596,6 +5597,7 @@ window._renderGridEdicionMasiva = (productos) => {
       <input class="form-input" type="number" step="1" min="0" id="bulk-baja-valor" placeholder="Cantidad" style="max-width:100px">
       <select class="form-input" id="bulk-baja-tipo" style="max-width:110px"><option value="monto">pesos ($)</option><option value="pct">por ciento (%)</option></select>
       <button class="btn btn-secondary" onclick="_bulkBajarPrecio()" style="font-weight:700">Aplicar</button>
+    </div>
     </div>
     <div class="table-card" style="overflow-x:auto">
       <table style="min-width:1700px">
