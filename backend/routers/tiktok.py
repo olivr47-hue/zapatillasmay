@@ -923,11 +923,12 @@ def tiktok_fotos_pendientes(refrescar: bool = False, _staff=Depends(require_staf
     with ThreadPoolExecutor(max_workers=5) as ex:
         filas = list(ex.map(_uno, activos))
     # TODOS los modelos activos ligados al ERP que todavia no se actualizan desde el panel (galeria + foto de cada color)
-    pendientes = [f for f in filas if f.get("fotos_erp") and str(f["id"]) not in hechas]
+    # También los que ya se actualizaron antes pero que ahora tienen MÁS fotos en el ERP que en TikTok (se les subieron fotos después)
+    pendientes = [f for f in filas if f.get("fotos_erp") and (str(f["id"]) not in hechas or f["fotos_erp"] > (f.get("fotos_tiktok") or 0))]
     pendientes.sort(key=lambda f: (f["fotos_tiktok"], -f["fotos_erp"]))
     salida = {
         "activos_revisados": len(filas),
-        "ya_actualizados": len([f for f in filas if str(f.get("id")) in hechas]),
+        "ya_actualizados": len([f for f in filas if str(f.get("id")) in hechas and not (f.get("fotos_erp") and f["fotos_erp"] > (f.get("fotos_tiktok") or 0))]),
         "con_una_sola_foto": sum(1 for f in filas if f.get("fotos_tiktok") == 1),
         "pendientes": len(pendientes),
         "sin_modelo_erp": sum(1 for f in filas if f.get("sin_modelo_erp")),
