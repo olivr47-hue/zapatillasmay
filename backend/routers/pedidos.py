@@ -554,11 +554,14 @@ def por_enviar_resumen(_staff=Depends(require_staff)):
     necesita el badge/aviso del panel). El panel sondeaba cada 30 s `/pedidos/?status=pagado`, que trae
     TODOS los pagados con sus renglones, clientes y sucursales: un payload que crece con el historial."""
     try:
-        return supabase_get_all(
-            "pedidos?status=eq.pagado"
-            "&or=(mp_preference_id.not.is.null,mp_payment_id.not.is.null,canal.eq.whatsapp,canal.eq.mercadolibre,canal.eq.shein,canal.eq.walmart,canal.eq.amazon,canal.eq.tiktok)"
-            "&select=id,nombre_cliente,total,canal&order=created_at.desc"
-        )
+        base = ("pedidos?status=eq.pagado"
+                "&or=(mp_preference_id.not.is.null,mp_payment_id.not.is.null,canal.eq.whatsapp,canal.eq.mercadolibre,canal.eq.shein,canal.eq.walmart,canal.eq.amazon,canal.eq.tiktok)"
+                "&select=id,nombre_cliente,total,canal&order=created_at.desc")
+        try:
+            # Los ya empacados (esperando paquetería) no cuentan como «por enviar»
+            return supabase_get_all(base + "&empacado_at=is.null")
+        except Exception:
+            return supabase_get_all(base)
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 

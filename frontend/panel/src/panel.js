@@ -11447,10 +11447,23 @@ window.guardarTraspaso = async () => {
 // Antes "Por enviar" solo contaba el estado `pagado` con pago en línea: los pedidos CONFIRMADOS sin guía (p. ej. los del portal
 // mayorista) no aparecían en ninguna lista de trabajo.
 const _CANALES_CON_ENVIO = ['web', 'online', 'whatsapp', 'mercadolibre', 'shein', 'walmart', 'amazon', 'tiktok', 'portal_mayoreo', 'mayoreo']
-window._pedEsPorEnviar = (p) =>
+const _pedEsEnvio = (p) =>
   ['pagado', 'confirmado'].includes(p.status) && !p.numero_guia &&
   (_CANALES_CON_ENVIO.includes(p.canal) || p.mp_preference_id || p.mp_payment_id) &&
   !/recoge en tienda|recoger en tienda/i.test(`${p.notas || ''} ${p.direccion_envio || ''}`)
+// «Por enviar» = todavía hay que surtirlo y empacarlo. Cuando se termina en la Estación de empaque queda `empacado_at`:
+// el pedido sale de aquí (y de la lista de surtido) y pasa a «En espera de paquetería» hasta que se le registra la guía/paquetería.
+window._pedEsPorEnviar = (p) => _pedEsEnvio(p) && !p.empacado_at
+window._pedEsEnEspera = (p) => _pedEsEnvio(p) && !!p.empacado_at
+window._pedRegresarPorEnviar = async (id) => {
+  if (!confirm('¿Regresar este pedido a «Por enviar»? Volverá a salir en la lista de surtido.')) return
+  try {
+    const r = await fetch(`${API}/pedidos/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empacado_at: null }) })
+    if (!r.ok) throw new Error('Error ' + r.status)
+    const p = (window._pedidosData || []).find(x => x.id === id); if (p) p.empacado_at = null
+    cargarPedidos()
+  } catch (e) { alert('No se pudo regresar: ' + e.message) }
+}
 window._pedDias = (iso) => iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : 0
 // Pedido al que se le generó un link de pago en los últimos 7 días: no es un abandono, es una venta esperando que la clienta pague
 window._pedLinkEnviado = (p) => p.status === 'checkout_iniciado' && !!p.link_pago_at && window._pedDias(p.link_pago_at) <= 7
@@ -11468,6 +11481,7 @@ function _renderFilaPedido(p) {
   }[p.status] || p.status
 
   const porEnviar = window._pedEsPorEnviar(p)
+  const enEspera = window._pedEsEnEspera(p)
   const esEnviado = p.status === 'enviado'
   const diasEsperando = window._pedDias(p.confirmado_at || p.created_at)
 
@@ -11491,6 +11505,10 @@ function _renderFilaPedido(p) {
     acciones = `${btnGuia}
       ${btn('🚚 Enviar', `abrirModalEnvio('${p.id}')`, 'background:#1565c0;border-color:#1565c0;color:#fff')}
       ${btn('🏪 Entrega directa', `marcarEntregadoPedido('${p.id}', true)`)}`
+  } else if (enEspera) {
+    acciones = `${btn('🚚 Enviar', `abrirModalEnvio('${p.id}')`, 'background:#1565c0;border-color:#1565c0;color:#fff')}
+      ${btn('🏪 Entrega directa', `marcarEntregadoPedido('${p.id}', true)`)}
+      ${btn('↩ Regresar', `_pedRegresarPorEnviar('${p.id}')`)}`
   } else if (esEnviado) {
     acciones = `${btnGuia}${p.tracking_url ? `<a href="${p.tracking_url}" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:5px 9px;font-size:0.72rem">📍 Rastrear</a>` : ''}`
   }
@@ -11523,7 +11541,8 @@ function _renderFilaPedido(p) {
       <td data-label="Total"><strong>$${parseFloat(p.total || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 })}</strong></td>
       <td data-label="Pago">${p.mp_preference_id ? 'MercadoPago' : (p.forma_pago || '—')}${chipCredito}</td>
       <td data-label="Estado">
-        <span class="badge ${statusColor}">${statusLabel}</span>
+        ${enEspera ? '<span class="badge badge-warning">📦 Empacado · en espera de paquetería</span>' : `<span class="badge ${statusColor}">${statusLabel}</span>`}
+        ${enEspera ? `<br><span style="font-size:0.66rem;color:#92400e">empacado ${new Date(p.empacado_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span>` : ''}
         ${semaforo}${guiaInfo}${avisoEnvioPendiente}
         ${(window._pedCompPend || {})[p.id] > 0 ? `<br><span onclick="verPedido('${p.id}')" title="Abrir el pedido para ver el comprobante" style="cursor:pointer;display:inline-block;margin-top:3px;font-size:0.66rem;font-weight:700;padding:2px 9px;border-radius:100px;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc">📎 ${window._pedCompPend[p.id]} comprobante${window._pedCompPend[p.id] === 1 ? '' : 's'} por revisar</span>`
           : (((window._pedCompResumen || {})[p.id] || {}).total > 0 ? `<br><span onclick="verPedido('${p.id}')" title="Abrir el pedido para ver el comprobante" style="cursor:pointer;display:inline-block;margin-top:3px;font-size:0.66rem;font-weight:700;padding:2px 9px;border-radius:100px;background:#f0fdf4;color:#166534;border:1px solid #86efac">📎 ${window._pedCompResumen[p.id].total} comprobante${window._pedCompResumen[p.id].total === 1 ? '' : 's'} · revisado${window._pedCompResumen[p.id].total === 1 ? '' : 's'} ✓</span>` : '')}
@@ -11704,6 +11723,7 @@ async function cargarPedidos() {
     const abandonados = data.filter(p => p.status === 'checkout_iniciado' && !window._pedLinkEnviado(p)).length
     const lista = data.filter(window._pedEsPorEnviar)
     const porEnviar = lista.length
+    const enEsperaN = data.filter(window._pedEsEnEspera).length
     const porEnviarRojos = lista.filter(p => window._pedDias(p.confirmado_at || p.created_at) >= 3).length
     const apartados = data.filter(p => p.status === 'apartado').length
     const enCredito = data.filter(p => p.forma_pago === 'credito' && p.status !== 'cancelado').length
@@ -11756,6 +11776,7 @@ async function cargarPedidos() {
           ${porEnviar > 0
             ? kpiCard(porEnviar, 'Por enviar', porEnviarRojos > 0 ? `🔴 ${porEnviarRojos} con 3+ días` : 'Confirmados sin guía', porEnviarRojos > 0 ? '#b91c1c' : '#1d4ed8', porEnviarRojos > 0 ? '#fff1f2' : '#eff6ff', porEnviarRojos > 0 ? '#fda4af' : '#93c5fd', "cargarPedidosFiltro('por_enviar')")
             : verde('0', 'Por enviar', 'Sin pendientes')}
+          ${enEsperaN > 0 ? kpiCard(enEsperaN, 'En espera de paquetería', 'Empacados, falta entregarlos', '#92400e', '#fffbeb', '#fcd34d', "cargarPedidosFiltro('en_espera')") : ''}
           ${apartados > 0 ? kpiCard(apartados, 'Apartados', 'Esperando cierre', '#b45309', '#fffbeb', '#fcd34d', "cargarPedidosFiltro('apartado')") : ''}
           ${conComprobante > 0 ? kpiCard(conComprobante, '📎 Comprobantes por revisar', 'La clienta subió su pago', '#075985', '#e0f2fe', '#7dd3fc', "cargarPedidosFiltro('comprobantes')") : ''}
           ${pendienteSPEI > 0
@@ -11793,6 +11814,7 @@ async function cargarPedidos() {
           ${pill('comprobantes_todos', `📎 Todos los comprobantes <span style="opacity:0.75;font-weight:400">${data.filter(p => (window._pedCompResumen[p.id] || {}).total > 0).length}</span>`, 'pill-info')}
           ${pill('abandonado', `Abandonados ${abandonados > 0 ? `<span style="opacity:0.75;font-weight:400">${abandonados}</span>` : ''}`, 'pill-danger')}
           ${pill('por_enviar', `Por enviar ${porEnviar > 0 ? `<span style="opacity:0.75;font-weight:400">${porEnviar}</span>` : ''}`, 'pill-info')}
+          ${pill('en_espera', `Esperando paquetería ${enEsperaN > 0 ? `<span style="opacity:0.75;font-weight:400">${enEsperaN}</span>` : ''}`, 'pill-warning')}
           ${pill('credito', 'Crédito', 'pill-success')}
         </div>
         <p id="ped-contador" style="font-size:0.72rem;color:#94a3b8;margin:8px 0 0"></p>
@@ -11825,6 +11847,7 @@ function _pedFiltrados() {
     case 'abandonado': l = data.filter(p => p.status === 'checkout_iniciado'); break
     case 'credito': l = data.filter(p => p.forma_pago === 'credito'); break
     case 'por_enviar': l = data.filter(window._pedEsPorEnviar); break
+    case 'en_espera': l = data.filter(window._pedEsEnEspera); break
     case 'enviados_viejos': l = data.filter(p => p.status === 'enviado' && window._pedDias(p.enviado_at || p.created_at) >= 7); break
     case 'apartado': l = data.filter(p => p.status === 'apartado'); break
     case '': l = data.filter(p => !_PED_NO_REAL.includes(p.status) || window._pedLinkEnviado(p)); break
@@ -12253,6 +12276,17 @@ window.abrirEstacionEmpaque = async () => {
 
   const terminar = async (p) => {
     if (E.guardando) return
+    if (esMkt(p)) {
+      // Marketplace: la guía/envío lo maneja la plataforma, así que no se marca enviado; solo se registra que ya está empacado
+      // para que salga de «Por enviar» y de la lista de surtido (queda en «En espera de paquetería»).
+      E.guardando = true; pintar()
+      try {
+        const r = await fetch(`${API}/pedidos/${p.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empacado_at: new Date().toISOString() }) })
+        if (!r.ok) throw new Error('No se pudo registrar el empaque (' + r.status + ')')
+        p.empacado_at = new Date().toISOString()
+      } catch (e) { E.guardando = false; E.aviso = '✖ ' + e.message; pintar(); return }
+      E.guardando = false
+    }
     if (!esMkt(p)) {
       E.guardando = true; pintar()
       try {
