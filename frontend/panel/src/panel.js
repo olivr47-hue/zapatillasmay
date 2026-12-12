@@ -12276,17 +12276,6 @@ window.abrirEstacionEmpaque = async () => {
 
   const terminar = async (p) => {
     if (E.guardando) return
-    if (esMkt(p)) {
-      // Marketplace: la guía/envío lo maneja la plataforma, así que no se marca enviado; solo se registra que ya está empacado
-      // para que salga de «Por enviar» y de la lista de surtido (queda en «En espera de paquetería»).
-      E.guardando = true; pintar()
-      try {
-        const r = await fetch(`${API}/pedidos/${p.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empacado_at: new Date().toISOString() }) })
-        if (!r.ok) throw new Error('No se pudo registrar el empaque (' + r.status + ')')
-        p.empacado_at = new Date().toISOString()
-      } catch (e) { E.guardando = false; E.aviso = '✖ ' + e.message; pintar(); return }
-      E.guardando = false
-    }
     if (!esMkt(p)) {
       E.guardando = true; pintar()
       try {
@@ -12364,6 +12353,14 @@ window.abrirEstacionEmpaque = async () => {
         }
       }
       o[c] = { pid: p.id, t: Date.now() }; localStorage.setItem('empaque_guias', JSON.stringify(o))
+      // Marketplace: la guía/envío lo maneja la plataforma, así que no se marca enviado. Al LEER la guía pegada con el lector se registra que
+      // ya está empacado: sale de «Por enviar» y de la lista de surtido y queda en «En espera de paquetería». (Si solo se imprime y no se pega/escanea, sigue por enviar.)
+      if (esMkt(p) && !p.empacado_at) {
+        p.empacado_at = new Date().toISOString()
+        fetch(`${API}/pedidos/${p.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empacado_at: p.empacado_at }) })
+          .then(r => { if (!r.ok) throw new Error(r.status) })
+          .catch(() => { p.empacado_at = null; E.aviso = '⚠ No se pudo registrar el empaque en el sistema; avisa o repite el escaneo'; pintar() })
+      }
       E.escaneada = String(v).trim(); E.verifOk = true; E.aviso = nota; E.paso = 5; pintar()
     },
     sinEscaner: () => { E.verifOk = true; E.escaneada = ''; E.aviso = ''; E.paso = 5; pintar() },
