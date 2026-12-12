@@ -5341,6 +5341,11 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
           <h3>${mostrarInactivos ? 'Productos desactivados' : categoriaFiltro ? categoriaFiltro.charAt(0).toUpperCase() + categoriaFiltro.slice(1) : 'Productos activos'} (${filtrados.length})</h3>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input class="form-input" id="prod-buscar" placeholder="Buscar producto..." style="max-width:180px" oninput="filtrarProductos()">
+            <select class="form-input" id="prod-orden" style="max-width:190px" onchange="ordenarProductos()" title="Ordenar por fecha en que se dio de alta el modelo">
+              <option value="">Orden: como estaba</option>
+              <option value="nuevos">Más recientes primero</option>
+              <option value="viejos">Más antiguos primero</option>
+            </select>
             <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px" title="Fecha en que se dio de alta el modelo">Alta desde <input class="form-input" type="date" id="prod-alta-desde" style="max-width:140px" onchange="filtrarProductos()"></label>
             <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px">hasta <input class="form-input" type="date" id="prod-alta-hasta" style="max-width:140px" onchange="filtrarProductos()"></label>
             <span id="prod-contador" style="font-size:0.72rem;color:#94a3b8;white-space:nowrap"></span>
@@ -5383,7 +5388,7 @@ async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
                   const coloresList = Object.entries(coloresMap)
 
                   return `
-                    <tr id="prod-row-${p.id}" data-alta="${p.created_at ? fechaMX(p.created_at) : ''}">
+                    <tr id="prod-row-${p.id}" data-alta="${p.created_at ? fechaMX(p.created_at) : ''}" data-ts="${p.created_at ? Date.parse(p.created_at) || 0 : 0}" data-i="${filtrados.indexOf(p)}">
                       <td class="chk-col-bulk">
                         <input type="checkbox" class="prod-chk-bulk" value="${p.id}" style="width:18px;height:18px;cursor:pointer" onchange="window.actualizarSeleccionBulk()">
                       </td>
@@ -10789,6 +10794,16 @@ window.duplicarProducto = async (id) => {
 }
 
 window.cargarProductosFiltro = (categoria) => cargarProductos(categoria, false)
+
+// Ordena las filas por fecha de alta (más recientes / más antiguos primero); «como estaba» regresa al orden original
+window.ordenarProductos = () => {
+  const modo = (document.getElementById('prod-orden') || {}).value || ''
+  const tb = document.querySelector('#productos-table-wrapper tbody')
+  if (!tb) return
+  const filas = Array.from(tb.querySelectorAll('tr[data-ts]'))
+  filas.sort((a, b) => modo === 'nuevos' ? (+b.dataset.ts - +a.dataset.ts) : modo === 'viejos' ? (+a.dataset.ts - +b.dataset.ts) : (+a.dataset.i - +b.dataset.i))
+  filas.forEach(f => tb.appendChild(f))
+}
 
 window.filtrarProductos = () => {
   const buscar = document.getElementById('prod-buscar').value.toLowerCase()
