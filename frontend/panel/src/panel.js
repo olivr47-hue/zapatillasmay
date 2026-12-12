@@ -5561,6 +5561,7 @@ window.abrirEditorMasivo = async () => {
     const seleccionados = todos.filter(p => window._bulkSeleccion.includes(p.id))
     window._bulkGridData = seleccionados
     window._renderGridEdicionMasiva(seleccionados)
+    window._bulkFiltrar()
   } catch (e) {
     content.innerHTML = `<p style="padding:2rem;color:red">Error cargando productos: ${e.message}</p>`
   }
@@ -5579,6 +5580,22 @@ window._renderGridEdicionMasiva = (productos) => {
         <button class="btn btn-secondary" onclick="window.toggleModoBulkEdit(false); window.cargarProductos()">← Volver a Productos</button>
         <button class="btn btn-primary" id="btn-bulk-guardar-grid" style="background:#16a34a;border-color:#16a34a" onclick="window._bulkGuardarGrid()">💾 Guardar cambios</button>
       </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px">
+      <input class="form-input" id="bulk-buscar" placeholder="Buscar modelo o SKU..." style="max-width:200px" oninput="_bulkFiltrar()">
+      <select class="form-input" id="bulk-orden" style="max-width:190px" onchange="_bulkOrdenar()" title="Ordenar por fecha en que se dio de alta el modelo">
+        <option value="">Orden: como estaba</option>
+        <option value="nuevos">Más recientes primero</option>
+        <option value="viejos">Más antiguos primero</option>
+      </select>
+      <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px">Alta desde <input class="form-input" type="date" id="bulk-desde" style="max-width:140px" onchange="_bulkFiltrar()"></label>
+      <label style="font-size:0.72rem;color:#64748b;display:flex;align-items:center;gap:4px">hasta <input class="form-input" type="date" id="bulk-hasta" style="max-width:140px" onchange="_bulkFiltrar()"></label>
+      <span id="bulk-contador" style="font-size:0.78rem;color:#64748b;font-weight:600"></span>
+      <span style="flex:1"></span>
+      <span style="font-size:0.75rem;color:#475569;font-weight:700">Bajar precio a los que se ven:</span>
+      <input class="form-input" type="number" step="1" min="0" id="bulk-baja-valor" placeholder="Cantidad" style="max-width:100px">
+      <select class="form-input" id="bulk-baja-tipo" style="max-width:110px"><option value="monto">pesos ($)</option><option value="pct">por ciento (%)</option></select>
+      <button class="btn btn-secondary" onclick="_bulkBajarPrecio()" style="font-weight:700">Aplicar</button>
     </div>
     <div class="table-card" style="overflow-x:auto">
       <table style="min-width:1700px">
@@ -5600,7 +5617,7 @@ window._renderGridEdicionMasiva = (productos) => {
         </thead>
         <tbody>
           ${productos.map(p => `
-            <tr data-pid="${p.id}">
+            <tr data-pid="${p.id}" data-alta="${p.created_at ? fechaMX(p.created_at) : ''}" data-ts="${p.created_at ? Date.parse(p.created_at) || 0 : 0}" data-i="${productos.indexOf(p)}">
               <td>
                 <div style="display:flex;align-items:center;gap:8px">
                   ${p.imagen_principal ? `<img src="${_thumbProd(p.imagen_principal)}" loading="lazy" decoding="async" style="width:36px;height:36px;object-fit:contain;background:#f5f5f5;border-radius:6px;flex-shrink:0">` : ''}
@@ -5651,6 +5668,51 @@ window._renderGridEdicionMasiva = (productos) => {
       </table>
     </div>
   `
+}
+
+// ── Filtros, orden y baja de precio dentro del editor masivo ──
+window._bulkOrdenar = () => {
+  const modo = (document.getElementById('bulk-orden') || {}).value || ''
+  const tb = document.querySelector('#content tbody')
+  if (!tb) return
+  const filas = Array.from(tb.querySelectorAll('tr[data-pid]'))
+  filas.sort((a, b) => modo === 'nuevos' ? (+b.dataset.ts - +a.dataset.ts) : modo === 'viejos' ? (+a.dataset.ts - +b.dataset.ts) : (+a.dataset.i - +b.dataset.i))
+  filas.forEach(f => tb.appendChild(f))
+}
+window._bulkFiltrar = () => {
+  const q = ((document.getElementById('bulk-buscar') || {}).value || '').toLowerCase().trim()
+  const desde = (document.getElementById('bulk-desde') || {}).value || ''
+  const hasta = (document.getElementById('bulk-hasta') || {}).value || ''
+  let vis = 0
+  const filas = document.querySelectorAll('#content tbody tr[data-pid]')
+  filas.forEach(tr => {
+    const alta = tr.dataset.alta || ''
+    const nombre = (tr.querySelector('strong') || {}).textContent || ''
+    const sku = (tr.querySelector('small') || {}).textContent || ''
+    let ok = !q || `${nombre} ${sku}`.toLowerCase().includes(q)
+    if (ok && (desde || hasta)) ok = !!alta && (!desde || alta >= desde) && (!hasta || alta <= hasta)
+    tr.style.display = ok ? '' : 'none'
+    if (ok) vis++
+  })
+  const c = document.getElementById('bulk-contador')
+  if (c) c.textContent = `Se ven ${vis} de ${filas.length}`
+}
+window._bulkBajarPrecio = () => {
+  const v = parseFloat((document.getElementById('bulk-baja-valor') || {}).value)
+  const tipo = (document.getElementById('bulk-baja-tipo') || {}).value
+  if (!(v > 0)) { alert('Escribe cuánto quieres bajar'); return }
+  const filas = Array.from(document.querySelectorAll('#content tbody tr[data-pid]')).filter(tr => tr.style.display !== 'none')
+  if (!filas.length) return
+  if (!confirm(`¿Bajar ${tipo === 'pct' ? v + '%' : '$' + v} al precio de ${filas.length} modelo(s) que se ven? Todavía tienes que dar «Guardar cambios».`)) return
+  let n = 0
+  filas.forEach(tr => {
+    const inp = tr.querySelector('input[data-campo="precio_menudeo"]')
+    const actual = parseFloat(inp && inp.value)
+    if (!inp || !(actual > 0)) return
+    const nuevo = tipo === 'pct' ? Math.round(actual * (1 - v / 100)) : Math.round(actual - v)
+    inp.value = Math.max(1, nuevo); inp.style.background = '#fef9c3'; n++
+  })
+  alert(`Listo: ${n} precio(s) bajados (en amarillo). Revisa y da «Guardar cambios» arriba.`)
 }
 
 window._bulkGuardarGrid = async () => {
