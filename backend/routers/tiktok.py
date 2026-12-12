@@ -1155,7 +1155,7 @@ def tiktok_actualizar_fotos(producto_id: str, confirmar: bool = False, por_color
 
 
 @router.post("/precios/actualizar")
-def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = "", maximo: int = 400, _admin=Depends(require_admin)):
+def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = "", maximo: int = 400, bajar: bool = False, _admin=Depends(require_admin)):
     """ESCRIBE EN TIKTOK (solo SUBE precios de lista): pone en cada producto activo el precio de tiktok_precios.precio_tiktok (el de siempre o, si es
     mayor, el mínimo para ganar precio de corrida + $70 con campaña de $30 y afiliado al 5%). Sin confirmar=true solo muestra qué cambiaría.
     producto_tiktok=<id> limita a un producto (para probar). No toca el precio de CAMPAÑA: ese se edita en Marketing > Campañas."""
@@ -1204,7 +1204,8 @@ def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = ""
                 actual = float(pr.get("tax_exclusive_price") or pr.get("sale_price") or pr.get("amount") or 0)
             except (TypeError, ValueError):
                 continue
-            if actual and nuevo > actual + 0.5 and pr.get("currency"):
+            # Normalmente solo sube; con bajar=true también baja los que en TikTok están por encima del precio que les toca hoy (p. ej. tras rebajarlos en el panel)
+            if actual and pr.get("currency") and (nuevo > actual + 0.5 or (bajar and nuevo < actual - 0.5)):
                 skus_cambio.append({"id": s.get("id"), "actual": actual, "price": {"amount": str(int(nuevo)), "currency": pr.get("currency")}})
         if skus_cambio:
             cambios.append({"producto_tiktok": tk.get("id"), "titulo": str(tk.get("title") or "")[:60], "sku_erp": prod.get("sku_interno"),
@@ -1215,7 +1216,8 @@ def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = ""
     resumen = {"productos_a_subir": len(cambios), "sin_cambio": sin_cambio, "sin_modelo_en_erp": sin_modelo[:20],
                "diagnostico": {"productos_en_catalogo": len(catalogo), "por_estado": estados, "activos": activos, "con_modelo_en_erp": con_modelo, "ejemplos_api": ejemplos_api},
                "subida_promedio": round(sum(c["precio_nuevo"] - c["precio_actual"] for c in cambios) / len(cambios), 1) if cambios else 0,
-               "muestra": [{k: c[k] for k in ("producto_tiktok", "titulo", "sku_erp", "precio_actual", "precio_nuevo")} for c in cambios[:12]]}
+               "bajan": sum(1 for c in cambios if c["precio_nuevo"] < c["precio_actual"]),
+               "muestra": [{k: c[k] for k in ("producto_tiktok", "titulo", "sku_erp", "precio_actual", "precio_nuevo")} for c in (cambios if bajar else cambios[:12])]}
     if not confirmar:
         return {**resumen, "hecho": False, "mensaje": "Vista previa. Pasa confirmar=true para subir los precios en TikTok"}
     import datetime as _dtm
