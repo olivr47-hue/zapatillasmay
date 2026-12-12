@@ -1155,7 +1155,7 @@ def tiktok_actualizar_fotos(producto_id: str, confirmar: bool = False, por_color
 
 
 @router.post("/precios/actualizar")
-def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = "", maximo: int = 400, bajar: bool = False, _admin=Depends(require_admin)):
+def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = "", maximo: int = 400, bajar: bool = False, categoria: str = "", _admin=Depends(require_admin)):
     """ESCRIBE EN TIKTOK (solo SUBE precios de lista): pone en cada producto activo el precio de tiktok_precios.precio_tiktok (el de siempre o, si es
     mayor, el mínimo para ganar precio de corrida + $70 con campaña de $30 y afiliado al 5%). Sin confirmar=true solo muestra qué cambiaría.
     producto_tiktok=<id> limita a un producto (para probar). No toca el precio de CAMPAÑA: ese se edita en Marketing > Campañas."""
@@ -1190,6 +1190,8 @@ def tiktok_actualizar_precios(confirmar: bool = False, producto_tiktok: str = ""
         if not prod:
             sin_modelo.append(str(tk.get("title") or tk.get("id"))[:60])
             continue
+        if categoria and (prod.get("categoria") or "").strip().lower() != categoria.strip().lower():
+            continue   # solo la categoría pedida (p. ej. sandalias)
         con_modelo += 1
         if len(ejemplos_api) < 3:
             sk0 = (tk.get("skus") or [{}])[0]
