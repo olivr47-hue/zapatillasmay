@@ -697,12 +697,15 @@ def _hacer_sync_devoluciones_tiktok(forzar: bool = False) -> dict:
                 continue
             if estado_tk in ("AWAITING_BUYER_SHIP", "BUYER_SHIPPED_ITEM") or "PENDING" in estado_tk:
                 estado = "en_camino"
-            elif estado_tk.endswith("COMPLETE") and x.get("return_tracking_number"):
+            elif estado_tk.endswith("COMPLETE") and (x.get("return_tracking_number") or (previa and previa[0].get("estado") == "en_camino")):
+                # Una devolución que ya veníamos siguiendo «en camino» y TikTok marca completada: el comprador sí envió el par, aunque TikTok
+                # no traiga el número de guía en ese campo (antes se descartaba en silencio y nunca aparecía para confirmar).
                 creada = int(x.get("create_time") or 0)
                 reciente = creada >= ahora - _DIAS_RECIENTES_PRIMERA_VEZ * 86400
                 estado = "historica" if (primera and not reciente) else "por_confirmar"
             else:
-                continue          # cancelada o rechazada
+                resultado.setdefault("omitidas", []).append({"return_id": rid, "estado": estado_tk, "con_guia": bool(x.get("return_tracking_number"))})
+                continue          # cancelada, rechazada o sin guía
             items = _items_devolucion_tiktok(x)
             fila = {"return_id": rid, "order_id": str(x.get("order_id") or ""), "estado": estado, "status_tiktok": estado_tk,
                     "items": items, "varios": len(items) > 1 or sum(i["cantidad"] for i in items) > 1,
