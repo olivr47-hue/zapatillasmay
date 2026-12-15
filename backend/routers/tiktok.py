@@ -691,16 +691,16 @@ def _hacer_sync_devoluciones_tiktok(forzar: bool = False) -> dict:
             resultado["revisadas"] += 1
             estado_tk = x.get("return_status") or x.get("status") or ""
             previa = supabase_get(f"tiktok_devoluciones?return_id=eq.{rid}&select=return_id,estado") or []
-            if (x.get("return_type") or "") != "RETURN_AND_REFUND" or x.get("is_quick_refund"):
+            if (x.get("return_type") or "") != "RETURN_AND_REFUND":
                 if previa and previa[0].get("estado") == "en_camino":
                     # Diagnóstico: una que seguíamos «en camino» cambió de tipo; se deja anotado por qué ya no se procesa.
                     supabase_patch(f"tiktok_devoluciones?return_id=eq.{rid}", {"status_tiktok": f"{estado_tk} | tipo={x.get('return_type')} | rapido={x.get('is_quick_refund')}"[:200]})
-                continue          # reembolso sin devolver el par (o cambio): no hay par que sumar
+                continue          # cambio o reembolso sin devolución: no hay par que sumar. OJO: el «reembolso rápido» de TikTok devuelve el dinero al instante, pero el comprador igual regresa el par
             if previa and previa[0].get("estado") in ("por_confirmar", "sumada", "descartada", "historica"):
                 continue
             if estado_tk in ("AWAITING_BUYER_SHIP", "BUYER_SHIPPED_ITEM") or "PENDING" in estado_tk:
                 estado = "en_camino"
-            elif estado_tk.endswith("COMPLETE") and (x.get("return_tracking_number") or (previa and previa[0].get("estado") == "en_camino")):
+            elif estado_tk.endswith("COMPLETE") and (x.get("return_tracking_number") or x.get("is_quick_refund") or (previa and previa[0].get("estado") == "en_camino")):
                 # Una devolución que ya veníamos siguiendo «en camino» y TikTok marca completada: el comprador sí envió el par, aunque TikTok
                 # no traiga el número de guía en ese campo (antes se descartaba en silencio y nunca aparecía para confirmar).
                 creada = int(x.get("create_time") or 0)
