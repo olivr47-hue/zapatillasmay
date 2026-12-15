@@ -1083,6 +1083,108 @@ def estado_resultados(sucursal_id: str):
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
+# ─── RENDIMIENTO DE MODELOS (Dashboard) ───────────
+def _ventas_por_modelo(ini: str, fin: str) -> dict:
+    """Pares, ingresos y costo real por modelo (más por color, talla y categoría) de las ventas confirmadas entre ini y fin (UTC).
+    Ingresos = precio de venta de cada línea (no descuenta comisiones de marketplace). Los cambios (cantidad negativa) restan."""
+    pedidos = supabase_get_all(f"pedidos?status=in.(confirmado,pagado,entregado,enviado)&confirmado_at=gte.{ini}&confirmado_at=lt.{fin}&select=id,total,canal") or []
+    pedidos = _sin_devueltos_ml(pedidos)
+    ids = [p["id"] for p in pedidos]
+    out = {"pedidos": len(ids), "modelos": {}, "colores": {}, "tallas": {}, "categorias": {}, "pares": 0, "ingresos": 0.0, "costo": 0.0, "ventas_total": sum(float(p.get("total") or 0) for p in pedidos)}
+    if not ids:
+        return out
+    items = []
+    for k in range(0, len(ids), 150):
+        items += supabase_get_all(f"pedido_items?pedido_id=in.({','.join(ids[k:k + 150])})&select=cantidad,variante_id,precio_unitario") or []
+    items = [i for i in items if i.get("variante_id") and int(i.get("cantidad") or 0) != 0]
+    vids = list({i["variante_id"] for i in items})
+    vmap = {}
+    for k in range(0, len(vids), 150):
+        for v in supabase_get(f"variantes?id=in.({','.join(vids[k:k + 150])})&select=id,producto_id,color,talla") or []:
+            vmap[v["id"]] = v
+    pids = list({v["producto_id"] for v in vmap.values() if v.get("producto_id")})
+    pmap = {}
+    for k in range(0, len(pids), 150):
+        for pr in supabase_get(f"productos?id=in.({','.join(pids[k:k + 150])})&select=id,nombre,sku_interno,categoria,costo,imagen_principal") or []:
+            pmap[pr["id"]] = pr
+    for i in items:
+        v = vmap.get(i["variante_id"]) or {}
+        pr = pmap.get(v.get("producto_id"))
+        if not pr:
+            continue
+        cant = int(i.get("cantidad") or 0)
+        ing = float(i.get("precio_unitario") or 0) * cant
+        cos = float(pr.get("costo") or 0) * cant
+        m = out["modelos"].setdefault(pr["id"], {"id": pr["id"], "nombre": pr.get("nombre"), "sku": pr.get("sku_interno"), "imagen": pr.get("imagen_principal"),
+                                                  "categoria": pr.get("categoria") or "sin categoría", "pares": 0, "ingresos": 0.0, "costo": 0.0})
+        m["pares"] += cant; m["ingresos"] += ing; m["costo"] += cos
+        for clave, dic in ((str(v.get("color") or "—").strip().title(), "colores"), (str(v.get("talla") or "—").strip(), "tallas")):
+            out[dic][clave] = out[dic].get(clave, 0) + cant
+        c = out["categorias"].setdefault(m["categoria"], {"pares": 0, "ingresos": 0.0, "costo": 0.0})
+        c["pares"] += cant; c["ingresos"] += ing; c["costo"] += cos
+        out["pares"] += cant; out["ingresos"] += ing; out["costo"] += cos
+    return out
+
+
+@router.get("/dashboard-modelos")
+def dashboard_modelos(mes: str = None):
+    """Rendimiento de modelos para el Dashboard del mes elegido: más vendidos (con utilidad estimada, cambio contra el mes anterior,
+    existencias y días de cobertura), categorías, colores, tallas, y el estado del inventario (parados, por pedir). Se guarda 60 s."""
+    from cache import cache_get, cache_set
+    try:
+        ini, fin, etq, mes_id = _rango_mes(mes)
+        ck = "dash_modelos_" + mes_id
+        hit = cache_get(ck)
+        if hit is not None:
+            return hit
+        ant_ini, ant_fin, _e, _i = _rango_mes(_mes_anterior(mes_id))
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            f_act = ex.submit(_ventas_por_modelo, ini, fin)
+            f_ant = ex.submit(_ventas_por_modelo, ant_ini, ant_fin)
+            f_inv = ex.submit(analisis_inventario)
+            act, ant, inv = f_act.result(), f_ant.result(), f_inv.result()
+        inv_modelos = {m["id"]: m for m in (inv.get("modelos") or [])} if isinstance(inv, dict) else {}
+        inv_res = (inv.get("resumen") or {}) if isinstance(inv, dict) else {}
+
+        def _pct(a, b):
+            return round((a - b) / b * 100) if b else None
+
+        ranking = sorted(act["modelos"].values(), key=lambda m: (-m["pares"], -m["ingresos"]))
+        top = []
+        for m in ranking[:10]:
+            iv = inv_modelos.get(m["id"], {})
+            antm = ant["modelos"].get(m["id"], {})
+            util = m["ingresos"] - m["costo"]
+            top.append({**m, "ingresos": round(m["ingresos"]), "utilidad": round(util), "margen": round(util / m["ingresos"] * 100) if m["ingresos"] > 0 and m["costo"] > 0 else None,
+                        "pares_ant": antm.get("pares", 0), "cambio": _pct(m["pares"], antm.get("pares", 0)),
+                        "stock": iv.get("stock"), "dias": iv.get("dias"), "semaforo": iv.get("semaforo")})
+        cats = sorted(({"nombre": k, "pares": v["pares"], "ingresos": round(v["ingresos"]), "utilidad": round(v["ingresos"] - v["costo"]),
+                        "pct": round(v["ingresos"] / act["ingresos"] * 100) if act["ingresos"] else 0,
+                        "cambio": _pct(v["pares"], (ant["categorias"].get(k) or {}).get("pares", 0))} for k, v in act["categorias"].items()), key=lambda c: -c["ingresos"])
+        top_n = lambda d, n: [{"nombre": k, "pares": v} for k, v in sorted(d.items(), key=lambda x: -x[1])[:n]]
+        # Modelos que sí se venden y se están quedando sin existencias (hay que pedirlos) y los que tienen stock y no se mueven
+        pedir = sorted([m for m in inv_modelos.values() if m.get("semaforo") == "verde"], key=lambda m: -(m.get("v30") or 0))[:6]
+        parados = sorted([m for m in inv_modelos.values() if m.get("semaforo") == "rojo"], key=lambda m: -((m.get("stock") or 0) * (m.get("costo") or 0)))[:6]
+        corta = lambda m: {"id": m["id"], "nombre": m.get("nombre"), "sku": m.get("sku_interno"), "imagen": m.get("imagen_principal"), "stock": m.get("stock"),
+                           "v30": m.get("v30"), "dias": m.get("dias"), "capital": round((m.get("stock") or 0) * (m.get("costo") or 0))}
+        res = {
+            "mes": mes_id, "etiqueta": etq,
+            "resumen": {"pares": act["pares"], "pares_ant": ant["pares"], "cambio_pares": _pct(act["pares"], ant["pares"]), "ingresos": round(act["ingresos"]),
+                        "utilidad": round(act["ingresos"] - act["costo"]), "pedidos": act["pedidos"],
+                        "ticket": round(act["ventas_total"] / act["pedidos"]) if act["pedidos"] else 0,
+                        "pares_por_pedido": round(act["pares"] / act["pedidos"], 1) if act["pedidos"] else 0, "modelos_vendidos": len(act["modelos"])},
+            "top_modelos": top, "categorias": cats, "colores": top_n(act["colores"], 8), "tallas": top_n(act["tallas"], 10),
+            "inventario": {"capital_costo": inv_res.get("capital_costo"), "cobertura_dias": inv_res.get("cobertura_dias"), "pedir_ahora": inv_res.get("pedir_ahora"),
+                           "modelos_parados": inv_res.get("modelos_parados"), "capital_parado": inv_res.get("capital_parado"), "pares_stock": inv_res.get("pares_stock")},
+            "pedir": [corta(m) for m in pedir], "parados": [corta(m) for m in parados],
+        }
+        cache_set(ck, res, 60)
+        return res
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)[:300]})
+
+
 # ─── FLUJO DE EFECTIVO ────────────────────────────
 @router.get("/flujo/{sucursal_id}")
 def flujo_efectivo(sucursal_id: str, mes: str = None):

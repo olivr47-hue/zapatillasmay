@@ -1993,8 +1993,110 @@ function renderDashboardHTML() {
         </div>
       </div>
 
+      <!-- ROW 5: Rendimiento de modelos (más vendidos, utilidad, categorías, colores, tallas, inventario) -->
+      <div id="dash-modelos">
+        <p class="dash-card-title" style="margin:6px 0 12px;font-size:0.95rem">📈 Rendimiento de modelos <span id="dash-modelos-mes" style="font-weight:500;color:var(--text-3);font-size:0.78rem"></span></p>
+        <div class="dash-kpi-grid" id="dash-modelos-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-bottom:16px"></div>
+        <div class="dash-row-4" style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;align-items:start">
+          <div class="dash-card" style="padding:20px 22px;overflow-x:auto">
+            <div class="dash-card-header" style="margin-bottom:10px"><p class="dash-card-title">Modelos más vendidos</p><p class="dash-card-sub">Pares, utilidad estimada y cuánto te queda</p></div>
+            <div id="dash-top-modelos"><div style="color:var(--text-3);font-size:0.85rem">Cargando...</div></div>
+          </div>
+          <div class="dash-card" style="padding:20px 22px">
+            <div class="dash-card-header" style="margin-bottom:10px"><p class="dash-card-title">Por categoría</p><p class="dash-card-sub">Ingresos y cambio contra el mes anterior</p></div>
+            <div id="dash-categorias"></div>
+          </div>
+        </div>
+        <div class="dash-row-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:start">
+          <div class="dash-card" style="padding:20px 22px">
+            <p class="dash-card-title" style="margin-bottom:10px">🔥 Modelos para pedir ya</p>
+            <p class="dash-card-sub" style="margin-bottom:10px">Se venden bien y les queda poco</p>
+            <div id="dash-pedir"></div>
+          </div>
+          <div class="dash-card" style="padding:20px 22px">
+            <p class="dash-card-title" style="margin-bottom:10px">🧊 Inventario parado</p>
+            <p class="dash-card-sub" style="margin-bottom:10px">Con existencias y sin ventas en 90 días</p>
+            <div id="dash-parados"></div>
+          </div>
+        </div>
+        <div class="dash-row-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:start">
+          <div class="dash-card" style="padding:20px 22px"><p class="dash-card-title" style="margin-bottom:10px">🎨 Colores más vendidos</p><div id="dash-colores"></div></div>
+          <div class="dash-card" style="padding:20px 22px"><p class="dash-card-title" style="margin-bottom:10px">📏 Tallas más vendidas</p><div id="dash-tallas"></div></div>
+        </div>
+      </div>
+
     </div>
   `
+}
+
+// Rendimiento de modelos del Dashboard (endpoint /finanzas/dashboard-modelos). Va aparte de cargarDashboard para que un fallo aquí no afecte lo demás.
+async function cargarRendimientoModelos() {
+  const $ = (id) => document.getElementById(id)
+  if (!$('dash-modelos')) return
+  const mes = window._dashMes || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }).slice(0, 7)
+  const $$ = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 })
+  const vacio = (t) => `<p style="color:var(--text-3);font-size:0.84rem;margin:4px 0">${t}</p>`
+  const flecha = (c) => c == null ? '<span style="color:var(--text-3)">nuevo</span>' : c === 0 ? '<span style="color:var(--text-3)">=</span>'
+    : `<span style="color:${c > 0 ? '#10b981' : '#dc2626'};font-weight:700">${c > 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`
+  const foto = (u) => u ? `<img src="${_e(u)}" alt="" loading="lazy" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;background:var(--pink-soft)">` : '<span style="width:34px;height:34px;border-radius:7px;background:var(--pink-soft);flex-shrink:0"></span>'
+  const barras = (lista, max) => lista.length ? lista.map(x => `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
+      <span style="width:84px;font-size:0.78rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${_e(x.nombre)}">${_e(x.nombre)}</span>
+      <div style="flex:1;height:8px;background:var(--border);border-radius:5px;overflow:hidden"><div style="height:100%;width:${max ? Math.max(4, Math.round(x.pares / max * 100)) : 0}%;background:linear-gradient(90deg,#E91E8C,#b5687a)"></div></div>
+      <strong style="width:34px;text-align:right;font-size:0.78rem;font-family:'DM Mono',monospace">${x.pares}</strong>
+    </div>`).join('') : vacio('Sin ventas en este mes')
+  try {
+    const r = await fetch(API + '/finanzas/dashboard-modelos?mes=' + encodeURIComponent(mes))
+    const d = await r.json()
+    if (!$('dash-modelos')) return
+    if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status))
+    if ($('dash-modelos-mes')) $('dash-modelos-mes').textContent = '· ' + d.etiqueta
+    const s = d.resumen, inv = d.inventario || {}
+    const kpi = (lbl, val, sub) => `<div class="dash-kpi-mini"><p class="dash-kpi-mini-lbl">${lbl}</p><p class="dash-kpi-mini-val">${val}</p><p class="dash-kpi-mini-sub">${sub || ''}</p></div>`
+    $('dash-modelos-kpis').innerHTML =
+      kpi('Pares vendidos', s.pares, `${flecha(s.cambio_pares)} vs mes anterior (${s.pares_ant})`) +
+      kpi('Utilidad estimada', $$(s.utilidad), `sobre ${$$(s.ingresos)} vendidos, costo de producción`) +
+      kpi('Ticket promedio', $$(s.ticket), `${s.pares_por_pedido} pares por pedido · ${s.pedidos} pedidos`) +
+      kpi('Cobertura de inventario', inv.cobertura_dias != null ? inv.cobertura_dias + ' días' : '—', `${inv.pares_stock != null ? inv.pares_stock + ' pares · ' : ''}${$$(inv.capital_costo)} a costo`)
+    // Más vendidos
+    const SEM = { verde: ['#10b981', 'Pedir'], azul: ['#0891b2', 'Rota'], morado: ['#7c3aed', 'Puntual'], amarillo: ['#d97706', 'Lento'], rojo: ['#dc2626', 'Parado'], nuevo: ['#E91E8C', 'Nuevo'], gris: ['#94a3b8', '—'] }
+    $('dash-top-modelos').innerHTML = !d.top_modelos.length ? vacio('Sin ventas en este mes') : `
+      <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+        <thead><tr style="color:var(--text-3);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.04em;text-align:right">
+          <th style="text-align:left;padding:4px 6px">Modelo</th><th style="padding:4px 6px">Pares</th><th style="padding:4px 6px">vs ant.</th><th style="padding:4px 6px">Ingresos</th><th style="padding:4px 6px">Utilidad</th><th style="padding:4px 6px">Margen</th><th style="padding:4px 6px">Stock</th><th style="padding:4px 6px;text-align:left">Estado</th></tr></thead>
+        <tbody>${d.top_modelos.map((m, i) => {
+          const sm = SEM[m.semaforo] || SEM.gris
+          return `<tr style="border-top:1px solid var(--border);text-align:right">
+            <td style="text-align:left;padding:7px 6px;min-width:200px"><div style="display:flex;align-items:center;gap:9px"><span style="font-size:0.7rem;color:var(--text-3);width:14px">${i + 1}</span>${foto(m.imagen)}<div style="min-width:0"><div style="font-weight:600;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px">${_e(m.nombre)}</div><div style="font-size:0.68rem;color:var(--text-3)">${_e(m.sku || '')} · ${_e(m.categoria)}</div></div></div></td>
+            <td style="padding:7px 6px;font-weight:700;font-family:'DM Mono',monospace">${m.pares}</td>
+            <td style="padding:7px 6px">${flecha(m.cambio)}</td>
+            <td style="padding:7px 6px;font-family:'DM Mono',monospace">${$$(m.ingresos)}</td>
+            <td style="padding:7px 6px;font-family:'DM Mono',monospace;color:${m.utilidad >= 0 ? '#10b981' : '#dc2626'}">${$$(m.utilidad)}</td>
+            <td style="padding:7px 6px">${m.margen != null ? m.margen + '%' : '—'}</td>
+            <td style="padding:7px 6px;font-family:'DM Mono',monospace">${m.stock != null ? m.stock : '—'}</td>
+            <td style="padding:7px 6px;text-align:left;white-space:nowrap"><span style="font-size:0.66rem;font-weight:700;color:${sm[0]}">● ${sm[1]}</span>${m.dias != null ? `<span style="font-size:0.66rem;color:var(--text-3)"> · ${m.dias} d</span>` : ''}</td>
+          </tr>`}).join('')}</tbody>
+      </table>
+      <p style="font-size:0.68rem;color:var(--text-3);margin-top:8px">Utilidad estimada = precio de venta − costo de producción del producto. No descuenta comisiones de marketplaces. «d» = días que alcanza el stock al ritmo del último mes.</p>`
+    // Categorías
+    $('dash-categorias').innerHTML = !d.categorias.length ? vacio('Sin ventas en este mes') : d.categorias.map(c => `
+      <div style="margin-bottom:11px">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.8rem"><span style="text-transform:capitalize;color:var(--text-1);font-weight:600">${_e(c.nombre)}</span><span style="font-family:'DM Mono',monospace">${$$(c.ingresos)}</span></div>
+        <div style="height:6px;background:var(--border);border-radius:4px;margin:4px 0;overflow:hidden"><div style="height:100%;width:${Math.max(3, c.pct)}%;background:#7c3aed"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--text-3)"><span>${c.pares} pares · ${c.pct}% de ingresos</span><span>${flecha(c.cambio)}</span></div>
+      </div>`).join('')
+    // Pedir / parados
+    const fila = (m, extra) => `<div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--border)">${foto(m.imagen)}<div style="flex:1;min-width:0"><div style="font-size:0.8rem;font-weight:600;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_e(m.nombre)}</div><div style="font-size:0.68rem;color:var(--text-3)">${_e(m.sku || '')}</div></div><div style="text-align:right;font-size:0.72rem;color:var(--text-2)">${extra}</div></div>`
+    $('dash-pedir').innerHTML = d.pedir.length ? d.pedir.map(m => fila(m, `<b>${m.v30 || 0}</b> pares/mes<br>quedan ${m.stock}${m.dias != null ? ' · ' + m.dias + ' d' : ''}`)).join('') : vacio('Nada urgente por pedir ✓')
+    $('dash-parados').innerHTML = (d.parados.length ? d.parados.map(m => fila(m, `<b>${m.stock}</b> pares<br>${$$(m.capital)} a costo`)).join('') : vacio('Sin inventario parado ✓')) +
+      (inv.modelos_parados ? `<p style="font-size:0.7rem;color:var(--text-3);margin-top:8px">${inv.modelos_parados} modelos parados · ${$$(inv.capital_parado)} a costo en total. Detalle completo en Análisis.</p>` : '')
+    // Colores y tallas
+    $('dash-colores').innerHTML = barras(d.colores, d.colores[0]?.pares)
+    $('dash-tallas').innerHTML = barras(d.tallas, d.tallas.reduce((a, x) => Math.max(a, x.pares), 0))
+  } catch (e) {
+    console.error('rendimiento de modelos:', e)
+    if ($('dash-top-modelos')) $('dash-top-modelos').innerHTML = vacio('No se pudo cargar el rendimiento de modelos. Actualiza con ↻.')
+  }
 }
 async function cargarFinanzas(sucursalElegida) {
   const content = document.getElementById('content')
@@ -18101,6 +18203,7 @@ async function cargarDashboard() {
       }
     }
 
+    cargarRendimientoModelos()   // no se espera: no retrasa el resto del dashboard
     // Tareas del equipo (con instrucciones, pasos, responsable y vínculo con el ERP)
     try { window.pintarTareasEquipo(document.getElementById('dashboard-contenido')) } catch(e) { console.error('tareas:', e) }
     // Lo que requiere atención hoy (arriba del todo, con las tareas justo debajo)

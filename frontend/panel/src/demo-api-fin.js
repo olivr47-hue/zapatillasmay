@@ -70,6 +70,27 @@ export function registrarRutasExtra({ db, ruta, q, num, mes, cerrado, nuevoId })
     return { pares_totales: pares, variantes_con_stock: db.variantes.length, valor_costo: costo, valor_venta_menudeo: venta, por_sucursal: Object.values(por) }
   })
   ruta('GET', /^\/finanzas\/analisis-inventario$/, () => ({}))
+  // Rendimiento de modelos del Dashboard, calculado con los pedidos de ejemplo
+  ruta('GET', /^\/finanzas\/dashboard-modelos$/, () => {
+    const mod = {}, cat = {}, col = {}, tal = {}; let pares = 0, ing = 0, cos = 0
+    const peds = db.pedidos.filter(cerrado)
+    peds.forEach(p => p.pedido_items.forEach(i => { const v = db.variantes.find(x => x.id === i.variante_id); const pr = prodDe(i); if (!pr) return
+      const n = i.cantidad || 0; const m = (mod[pr.id] = mod[pr.id] || { id: pr.id, nombre: pr.nombre, sku: pr.sku_interno, imagen: pr.imagen_principal, categoria: pr.categoria || 'sin categoría', pares: 0, ingresos: 0, costo: 0 })
+      m.pares += n; m.ingresos += n * (i.precio_unitario || pr.precio_menudeo); m.costo += n * (pr.costo || 0)
+      const c = (cat[m.categoria] = cat[m.categoria] || { pares: 0, ingresos: 0, costo: 0 }); c.pares += n; c.ingresos += n * (i.precio_unitario || pr.precio_menudeo); c.costo += n * (pr.costo || 0)
+      if (v) { col[v.color] = (col[v.color] || 0) + n; tal[v.talla] = (tal[v.talla] || 0) + n }
+      pares += n; ing += n * (i.precio_unitario || pr.precio_menudeo); cos += n * (pr.costo || 0) }))
+    const SEM = ['verde', 'azul', 'azul', 'amarillo', 'morado', 'azul']
+    const top = Object.values(mod).sort((a, b) => b.pares - a.pares).slice(0, 10).map((m, k) => ({ ...m, ingresos: Math.round(m.ingresos), utilidad: Math.round(m.ingresos - m.costo), margen: m.ingresos ? Math.round((m.ingresos - m.costo) / m.ingresos * 100) : null,
+      pares_ant: Math.max(0, m.pares - (k % 3) * 2 + 1), cambio: [18, -7, 32, 0, null, 12][k % 6], stock: 4 + k * 3, dias: 12 + k * 9, semaforo: SEM[k % 6] }))
+    const topn = (d, n) => Object.entries(d).sort((a, b) => b[1] - a[1]).slice(0, n).map(([nombre, p]) => ({ nombre, pares: p }))
+    const cats = Object.entries(cat).map(([nombre, v]) => ({ nombre, pares: v.pares, ingresos: Math.round(v.ingresos), utilidad: Math.round(v.ingresos - v.costo), pct: ing ? Math.round(v.ingresos / ing * 100) : 0, cambio: 9 })).sort((a, b) => b.ingresos - a.ingresos)
+    const peds2 = peds.length || 1
+    return { mes: 'demo', etiqueta: 'datos de ejemplo', resumen: { pares, pares_ant: Math.round(pares * 0.85), cambio_pares: 18, ingresos: Math.round(ing), utilidad: Math.round(ing - cos), pedidos: peds.length, ticket: Math.round(ing / peds2), pares_por_pedido: +(pares / peds2).toFixed(1), modelos_vendidos: Object.keys(mod).length },
+      top_modelos: top, categorias: cats, colores: topn(col, 8), tallas: topn(tal, 10), inventario: { capital_costo: 184000, cobertura_dias: 63, pedir_ahora: 3, modelos_parados: 5, capital_parado: 21000, pares_stock: 612 },
+      pedir: top.slice(0, 3).map(m => ({ id: m.id, nombre: m.nombre, sku: m.sku, imagen: m.imagen, stock: 3, v30: m.pares, dias: 9, capital: 0 })),
+      parados: Object.values(mod).slice(-3).map(m => ({ id: m.id, nombre: m.nombre, sku: m.sku, imagen: m.imagen, stock: 14, v30: 0, dias: null, capital: 4200 })) }
+  })
   ruta('GET', /^\/finanzas\/sugerencias-recompra\/.+$/, () => [])
 
   // Historial de movimientos: las ventas de los pedidos
