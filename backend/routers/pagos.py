@@ -134,6 +134,11 @@ def enviar_ga4_purchase(pedido, payment):
             params["campaign_medium"] = pedido["utm_medium"]
         if pedido.get("utm_campaign"):
             params["campaign"] = pedido["utm_campaign"]
+        # Pedidos del portal de mayoreo: no pasan por la tienda, no traen sesión ni campaña y GA4 los dejaba en «Unassigned».
+        # Se etiquetan con un origen propio (medio «referral» para que caigan en el canal Referral, no en Unassigned).
+        if pedido.get("canal") == "portal_mayoreo" and not params.get("campaign_source") and "session_id" not in params:
+            params["campaign_source"] = "portal_mayoreo"
+            params["campaign_medium"] = "referral"
         body = {
             "client_id": client_id,
             "events": [{"name": "purchase", "params": params}],
