@@ -690,9 +690,12 @@ def _hacer_sync_devoluciones_tiktok(forzar: bool = False) -> dict:
                 continue
             resultado["revisadas"] += 1
             estado_tk = x.get("return_status") or x.get("status") or ""
-            if (x.get("return_type") or "") != "RETURN_AND_REFUND" or x.get("is_quick_refund"):
-                continue          # reembolso sin devolver el par (o cambio): no hay par que sumar
             previa = supabase_get(f"tiktok_devoluciones?return_id=eq.{rid}&select=return_id,estado") or []
+            if (x.get("return_type") or "") != "RETURN_AND_REFUND" or x.get("is_quick_refund"):
+                if previa and previa[0].get("estado") == "en_camino":
+                    # Diagnóstico: una que seguíamos «en camino» cambió de tipo; se deja anotado por qué ya no se procesa.
+                    supabase_patch(f"tiktok_devoluciones?return_id=eq.{rid}", {"status_tiktok": f"{estado_tk} | tipo={x.get('return_type')} | rapido={x.get('is_quick_refund')}"[:200]})
+                continue          # reembolso sin devolver el par (o cambio): no hay par que sumar
             if previa and previa[0].get("estado") in ("por_confirmar", "sumada", "descartada", "historica"):
                 continue
             if estado_tk in ("AWAITING_BUYER_SHIP", "BUYER_SHIPPED_ITEM") or "PENDING" in estado_tk:
@@ -705,6 +708,8 @@ def _hacer_sync_devoluciones_tiktok(forzar: bool = False) -> dict:
                 estado = "historica" if (primera and not reciente) else "por_confirmar"
             else:
                 resultado.setdefault("omitidas", []).append({"return_id": rid, "estado": estado_tk, "con_guia": bool(x.get("return_tracking_number"))})
+                if previa and previa[0].get("estado") == "en_camino":
+                    supabase_patch(f"tiktok_devoluciones?return_id=eq.{rid}", {"status_tiktok": f"{estado_tk} | omitida | guia={bool(x.get('return_tracking_number'))}"[:200]})
                 continue          # cancelada, rechazada o sin guía
             items = _items_devolucion_tiktok(x)
             fila = {"return_id": rid, "order_id": str(x.get("order_id") or ""), "estado": estado, "status_tiktok": estado_tk,
