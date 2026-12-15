@@ -70,11 +70,12 @@ window.pintarAtencionHoy = async function (contenedor) {
   const SR = ok(shrev)
   if (SR && SR.disponible) { const n = (SR.negociaciones_pendientes || 0) + (SR.rechazados || 0); tiles.push({ ir: 'sheinrev', icono: '🛍️', n, titulo: 'SHEIN por revisar', sub: n ? `${SR.negociaciones_pendientes || 0} negociación(es) de precio · ${SR.rechazados || 0} rechazado(s)` : 'Todo al día en SHEIN', urgente: (SR.negociaciones_pendientes || 0) > 0 }) }
   const dev = [D, D2, D3].filter(x => x && Array.isArray(x.por_confirmar))
-  if (dev.length) { const n = dev.reduce((a, x) => a + x.por_confirmar.length, 0), c = dev.reduce((a, x) => a + (x.en_camino || 0), 0); tiles.push({ ir: 'devml', icono: '↩️', n, titulo: 'Devoluciones por confirmar', sub: n ? 'Llegaron: revisa y suma al inventario' : (c ? `${c} en camino hacia ti` : 'Sin devoluciones por confirmar'), urgente: true }) }
+  if (dev.length) { const n = dev.reduce((a, x) => a + x.por_confirmar.length, 0), c = dev.reduce((a, x) => a + (x.en_camino || 0), 0); tiles.push({ ir: 'devml', icono: '↩️', n, titulo: 'Devoluciones por confirmar', sub: n ? 'Llegaron: revisa y suma al inventario' : (c ? `${c} en camino hacia ti` : 'Sin devoluciones por confirmar'), urgente: true, mostrar: c > 0 }) }
 
   const pendientes = tiles.filter(t => t.n > 0).length
   // Solo se muestran las tarjetas que tienen algo pendiente; si no hay ninguna, queda una sola línea para no saturar el inicio.
-  const visibles = tiles.filter(t => t.n > 0)
+  // (Devoluciones se muestra también si solo hay en camino: es la única puerta al botón «Revisar ahora».)
+  const visibles = tiles.filter(t => t.n > 0 || t.mostrar)
   if (!visibles.length) {
     card.style.padding = '0.6rem 1.25rem'
     card.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="font-size:0.95rem;font-weight:700;margin:0">🔔 Requiere tu atención hoy</h3><span style="font-size:0.76rem;color:#16a34a;font-weight:600">Todo al día 🎉</span></div>'
