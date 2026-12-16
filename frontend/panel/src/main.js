@@ -27,6 +27,10 @@ if (_skuEstiloPublico) {
   // a la vez y se vacía en cuanto este panel hace cualquier cambio (POST/PATCH/DELETE). `fresh=true`
   // (POS) siempre va directo al servidor.
   const _CACHE_TTL = 25000
+  // Productos, variantes, clientes y sucursales cambian poco y cualquier cambio hecho desde este panel ya vacía la caché: se conservan 90 s para que ir
+  // de Productos a Inventario o al Punto de venta no vuelva a bajar millones de datos. El inventario (stock) sigue en 25 s y el POS lo pide siempre en vivo.
+  const _TTL_LARGO = 90000
+  const _ttlDe = (ruta) => /^\/api\/inventario\//.test(ruta) ? _CACHE_TTL : _TTL_LARGO
   const _CACHEABLE = /^\/api\/(variantes|productos|inventario|clientes|sucursales)\/?(\?.*)?$/
   const _cache = new Map()
   const _pathApi = (u) => { try { return u.startsWith('http') ? new URL(u).pathname + new URL(u).search : u } catch (e) { return u } }
@@ -84,7 +88,7 @@ if (_skuEstiloPublico) {
     const clave = (localStorage.getItem('erp_token') || '').slice(-24) + '|' + rutaApi
     if (esApi && metodo === 'GET' && _CACHEABLE.test(rutaApi) && !/[?&]fresh=true/.test(rutaApi)) {
       const hit = _cache.get(clave)
-      if (hit && Date.now() - hit.t < _CACHE_TTL) {
+      if (hit && Date.now() - hit.t < _ttlDe(rutaApi)) {
         const r = await hit.p
         if (r) return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json' } })
       }
