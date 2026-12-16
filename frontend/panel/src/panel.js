@@ -7607,6 +7607,7 @@ async function cargarInventario() {
     ])
 
     window._invData = { sucursales, productos, variantes, inventario }
+    window._invLimite = 20
 
     // Diagnóstico automático AR1011
     const ar1011 = productos.find(p => p.sku_interno === 'AR1011')
@@ -7620,17 +7621,17 @@ async function cargarInventario() {
     content.innerHTML = `
   <div style="margin-bottom:1.5rem">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-      <input class="form-input" id="inv-buscar" placeholder="🔍 Buscar por nombre o SKU..." style="flex:1;min-width:200px" oninput="renderInventario()">
+      <input class="form-input" id="inv-buscar" placeholder="🔍 Buscar por nombre o SKU..." style="flex:1;min-width:200px" oninput="renderInventarioFiltro()">
       <button class="btn btn-secondary" onclick="abrirAcomodo()" title="Qué reponer en estantería y qué amarres quedaron abiertos" style="font-weight:700">📦 Acomodo</button>
-      <select class="form-input" id="inv-categoria" style="min-width:140px" onchange="renderInventario()">
+      <select class="form-input" id="inv-categoria" style="min-width:140px" onchange="renderInventarioFiltro()">
         <option value="">Todas las categorias</option>
         ${[...new Set(productos.map(p => p.categoria).filter(Boolean))].map(c => `<option value="${c}">${c.charAt(0).toUpperCase() + c.slice(1)}</option>`).join('')}
       </select>
-      <select class="form-input" id="inv-talla" style="min-width:100px" onchange="renderInventario()">
+      <select class="form-input" id="inv-talla" style="min-width:100px" onchange="renderInventarioFiltro()">
         <option value="">Todas las tallas</option>
         ${TALLAS.map(t => `<option value="${t}">${t}</option>`).join('')}
       </select>
-      <select class="form-input" id="inv-estado" style="min-width:130px" onchange="renderInventario()">
+      <select class="form-input" id="inv-estado" style="min-width:130px" onchange="renderInventarioFiltro()">
         <option value="">Todos los estados</option>
         <option value="disponible">Disponible</option>
         <option value="bajo">Stock bajo</option>
@@ -7675,10 +7676,19 @@ window.renderInventario = () => {
     return true
   })
 
+  // Índices (una sola pasada): antes cada producto recorría TODAS las variantes y cada talla buscaba en TODO el inventario (millones de comparaciones)
+  const _varsPorProd = new Map()
+  variantes.forEach(v => { if (v.activa === false) return; const a = _varsPorProd.get(v.producto_id); if (a) a.push(v); else _varsPorProd.set(v.producto_id, [v]) })
+  const _invPorSuc = new Map()
+  inventario.forEach(i => { let m = _invPorSuc.get(i.sucursal_id); if (!m) { m = new Map(); _invPorSuc.set(i.sucursal_id, m) } m.set(i.variante_id, i) })
+  // Se dibuja por tandas: solo los primeros modelos de cada sucursal y el resto al llegar al final de la lista (antes eran miles de tarjetas de golpe)
+  const _limite = window._invLimite || 20
+  let _hayMas = false
+
   const html = sucursales.map(suc => {
-    const invSucursal = inventario.filter(i => i.sucursal_id === suc.id)
-    const productosHtml = productosFiltrados.map(prod => {
-      const variantesProd = variantes.filter(v => v.producto_id === prod.id && v.activa !== false)
+    const _invMap = _invPorSuc.get(suc.id) || new Map()
+    const htmlProd = (prod) => {
+      const variantesProd = _varsPorProd.get(prod.id) || []
       if (variantesProd.length === 0) return ''
       const colores = [...new Set(variantesProd.map(v => v.color).filter(Boolean))]
 
@@ -7692,7 +7702,7 @@ window.renderInventario = () => {
         const fotoColor = variantesColor[0] ? variantesColor[0].foto_url : null
 
         const tallasHtml = variantesColor.map(v => {
-          const inv = invSucursal.find(i => i.variante_id === v.id)
+          const inv = _invMap.get(v.id)
           const cantidad = inv ? inv.cantidad : null
           const minimo = inv ? inv.stock_minimo : 3
           if (tallaFiltro && v.talla !== tallaFiltro) return ''
@@ -7765,7 +7775,13 @@ window.renderInventario = () => {
           ${coloresHtml}
         </div>
       `
-    }).join('')
+    }
+    let productosHtml = '', _n = 0
+    for (const prod of productosFiltrados) {
+      if (_n >= _limite) { _hayMas = true; break }
+      const h = htmlProd(prod)
+      if (h) { productosHtml += h; _n++ }
+    }
 
     if (!productosHtml.trim()) return ''
     return `
@@ -7781,8 +7797,24 @@ window.renderInventario = () => {
   }).join('')
 
   const contenido = document.getElementById('inv-contenido')
-  if (contenido) contenido.innerHTML = html || '<div style="text-align:center;padding:3rem;color:#888"><p>No hay inventario registrado</p></div>'
+  if (contenido) {
+    contenido.innerHTML = (html || '<div style="text-align:center;padding:3rem;color:#888"><p>No hay inventario registrado</p></div>') +
+      (_hayMas ? '<div id="inv-mas" style="text-align:center;padding:16px;color:#94a3b8;font-size:0.85rem">Cargando más modelos…</div>' : '')
+    if (_hayMas && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => {
+        if (!es[0].isIntersecting) return
+        io.disconnect()
+        window._invLimite = (window._invLimite || 20) + 30
+        const y = document.querySelector('.content')?.scrollTop
+        window.renderInventario()
+        const c = document.querySelector('.content'); if (c && y != null) c.scrollTop = y
+      }, { rootMargin: '600px' })
+      const m = document.getElementById('inv-mas'); if (m) io.observe(m)
+    }
+  }
 }
+// Al buscar o filtrar se vuelve a la primera tanda, y la búsqueda espera a que se deje de teclear
+window.renderInventarioFiltro = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => { window._invLimite = 20; window.renderInventario() }, 220) } })()
 // ── Mover pares entre AMARRES y ESTANTERÍA, talla por talla (el total de cada talla no cambia) ──
 window.abrirMoverUbic = (productoId, colorEnc, sucursalId) => {
   const color = decodeURIComponent(colorEnc)
@@ -11898,6 +11930,10 @@ const _PED_NO_REAL = ['checkout_iniciado', 'borrador']
 async function cargarPedidos() {
   const content = document.getElementById('content')
   try {
+    // Las 4 consultas salen a la vez (antes esperaban una a la otra: el tiempo de abrir Pedidos era la SUMA de las cuatro)
+    const _pCxc = fetch(API + '/finanzas/cuentas-por-cobrar').then(r => r.json()).then(d => Array.isArray(d) ? d : null).catch(() => null)
+    const _pPend = fetch(API + '/pedidos/comprobantes-pendientes').then(r => r.json()).then(d => (d && typeof d === 'object' && !Array.isArray(d)) ? d : {}).catch(() => ({}))
+    const _pResu = fetch(API + '/pedidos/comprobantes-resumen').then(r => r.json()).then(d => (d && typeof d === 'object' && !Array.isArray(d)) ? d : {}).catch(() => ({}))
     const res = await fetch(API + '/pedidos/' + (window._pedidosHistorialCompleto ? '' : '?dias=180'))
     const data = await res.json()
     if (!Array.isArray(data)) throw new Error('respuesta inesperada')
@@ -11906,14 +11942,14 @@ async function cargarPedidos() {
     window._pedPagina = 100
 
     // Saldos de crédito y correos que no se pudieron enviar (si alguno falla, la pantalla sigue igual sin ese dato)
-    const cxcLista = await fetch(API + '/finanzas/cuentas-por-cobrar').then(r => r.json()).then(d => Array.isArray(d) ? d : null).catch(() => null)
+    const cxcLista = await _pCxc
     window._cxcMap = cxcLista ? Object.fromEntries(cxcLista.map(c => [c.id, c])) : null
     const saldoCxC = (cxcLista || []).reduce((t, c) => t + (parseFloat(c.saldo) || 0), 0)
     const vencidosCxC = (cxcLista || []).filter(c => c.vencido).length
     // Comprobantes de pago que subieron las clientas desde el portal y nadie ha revisado ({pedido_id: cuántos})
-    window._pedCompPend = await fetch(API + '/pedidos/comprobantes-pendientes').then(r => r.json()).then(d => (d && typeof d === 'object' && !Array.isArray(d)) ? d : {}).catch(() => ({}))
+    window._pedCompPend = await _pPend
     // Historial: todos los comprobantes por pedido (revisados y por revisar), para el botón «Ver todos los anteriores»
-    window._pedCompResumen = await fetch(API + '/pedidos/comprobantes-resumen').then(r => r.json()).then(d => (d && typeof d === 'object' && !Array.isArray(d)) ? d : {}).catch(() => ({}))
+    window._pedCompResumen = await _pResu
     const conComprobante = data.filter(p => window._pedCompPend[p.id] > 0).length
 
     const hoy = new Date()
@@ -12100,11 +12136,16 @@ function _pedRender() {
   document.querySelectorAll('#ped-filtros .pill-filter').forEach(b => b.classList.toggle('pill-active', b.dataset.pill === window._pedF.pill))
 }
 
+let _pedFiltroT = null
 window._pedFiltroCambio = () => {
-  const v = (id) => document.getElementById(id)?.value || ''
-  Object.assign(window._pedF, { q: v('ped-buscar'), estado: v('ped-estado'), pago: v('ped-pago'), desde: v('ped-desde'), hasta: v('ped-hasta') })
-  window._pedPagina = 100
-  _pedRender()
+  // Espera a que se deje de teclear: antes cada letra volvía a dibujar toda la tabla
+  clearTimeout(_pedFiltroT)
+  _pedFiltroT = setTimeout(() => {
+    const v = (id) => document.getElementById(id)?.value || ''
+    Object.assign(window._pedF, { q: v('ped-buscar'), estado: v('ped-estado'), pago: v('ped-pago'), desde: v('ped-desde'), hasta: v('ped-hasta') })
+    window._pedPagina = 100
+    _pedRender()
+  }, 180)
 }
 window.filtrarPedidos = window._pedFiltroCambio
 window.cargarPedidosFiltro = (filtro) => {
