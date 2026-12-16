@@ -14,6 +14,7 @@ import './tareas-equipo.js'
 import './atencion-hoy.js'
 import './ml-devoluciones.js'
 import './scroll-reveal.js'
+import { iconoNav } from './iconos-nav.js'
 import './shein-revision.js'
 import './existencias-chat.js'
 import './chat-pedidos.js'
@@ -181,6 +182,7 @@ export function renderPanel() {
       <div class="sidebar-logo">
         <h2>Zapatillas <span>May</span></h2>
         <p>Panel de administracion</p>
+        <span class="logo-mini">M</span>
       </div>
       <nav class="sidebar-nav">
         ${renderNav()}
@@ -733,8 +735,8 @@ function renderNav() {
       <div class="nav-item ${m.id === moduloActivo ? 'active' : ''}"
            data-modulo="${m.id}"
            onclick="navegarA('${m.id}')">
-        <span class="nav-icon">${m.icon}</span>
-        ${m.label}
+        <span class="nav-icon">${iconoNav(m.id, m.icon)}</span>
+        <span class="nav-label">${m.label}</span>
         ${m.id === 'pedidos' ? '<span id="badge-pedidos-enviar" style="display:none;background:#e53935;color:white;border-radius:100px;font-size:0.65rem;font-weight:700;padding:1px 6px;margin-left:auto">0</span>' : ''}
         ${m.id === 'carritos' ? '<span id="badge-carritos-solicitudes" style="display:none;background:#e53935;color:white;border-radius:100px;font-size:0.65rem;font-weight:700;padding:1px 6px;margin-left:auto">0</span>' : ''}
         ${m.id === 'correo' ? '<span id="badge-correo-nuevo" style="display:none;background:#0d9488;color:white;border-radius:100px;font-size:0.65rem;font-weight:700;padding:1px 6px;margin-left:auto">0</span>' : ''}

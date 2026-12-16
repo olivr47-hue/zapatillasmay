@@ -1919,3 +1919,68 @@ body { background:linear-gradient(160deg,#f6f3ff 0%,#f3f1fa 45%,#fbf1f7 100%) fi
 /* Aparición al hacer scroll (scroll-reveal.js) */
 .mv { opacity:0; transform:translateY(30px) scale(0.985); transition:opacity 0.65s ease var(--mvd,0s), transform 0.8s cubic-bezier(0.22,1,0.36,1) var(--mvd,0s); will-change:opacity,transform; }
 .mv.mv-in { opacity:1; transform:none; }
+
+/* ══ MENÚ LATERAL MINIMALISTA: solo íconos finos; al pasar el mouse se despliega con los nombres ═══════════════════════ */
+.nav-icon { width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1rem; }
+.nav-icon svg { width:20px; height:20px; }
+.logo-mini { display:none; }
+@media (min-width:901px) and (hover:hover) and (pointer:fine) {
+  :root { --sb-mini:72px; }
+  .sidebar { width:var(--sb-mini); transition:width 0.32s cubic-bezier(0.22,1,0.36,1), box-shadow 0.3s ease; }
+  .sidebar:hover { width:236px; box-shadow:0 24px 60px rgba(24,24,40,0.38); }
+  .main { margin-left:calc(var(--sb-mini) + 28px) !important; width:calc(100% - var(--sb-mini) - 28px) !important; }
+  .sidebar-logo { padding:22px 0 14px; text-align:center; position:relative; height:76px; }
+  .sidebar-logo h2, .sidebar-logo p { opacity:0; white-space:nowrap; transition:opacity 0.2s ease; position:absolute; left:20px; }
+  .sidebar-logo h2 { top:20px; } .sidebar-logo p { top:48px; }
+  .sidebar:hover .sidebar-logo h2, .sidebar:hover .sidebar-logo p { opacity:1; transition-delay:0.12s; }
+  .logo-mini { display:block; position:absolute; left:0; right:0; top:20px; font-family:'Cormorant Garamond',serif; font-style:italic; font-size:1.7rem; color:#f9a8d4; transition:opacity 0.15s ease; }
+  .sidebar:hover .logo-mini { opacity:0; }
+  .sidebar-nav { padding:6px 10px; overflow-x:hidden; }
+  .nav-section { font-size:0; padding:10px 0; height:21px; position:relative; transition:font-size 0s; }
+  .nav-section::after { content:''; position:absolute; left:18px; right:18px; top:10px; height:1px; background:rgba(255,255,255,0.06); }
+  .sidebar:hover .nav-section { font-size:0.58rem; padding:16px 8px 5px; height:auto; }
+  .sidebar:hover .nav-section::after { display:none; }
+  .nav-item { padding:11px 16px; gap:14px; margin-bottom:3px; white-space:nowrap; color:#6b7280; border-radius:16px; }
+  .nav-item .nav-label { opacity:0; transition:opacity 0.18s ease; font-size:0.86rem; }
+  .sidebar:hover .nav-item .nav-label { opacity:1; transition-delay:0.1s; }
+  .nav-item:hover { background:rgba(255,255,255,0.05); color:#e5e7eb; }
+  .nav-item.active { background:rgba(255,255,255,0.08); color:#f9a8d4; box-shadow:none; }
+  .sidebar:hover .nav-item.active { color:#fff; }
+  .sidebar:hover .nav-item.active .nav-icon { color:#f9a8d4; }
+  .nav-item > span[id^="badge-"] { position:absolute; top:5px; left:34px; margin-left:0 !important; transform:scale(0.8); transition:all 0.2s ease; }
+  .sidebar:hover .nav-item > span[id^="badge-"] { position:static; margin-left:auto !important; transform:none; }
+}
+
+/* ══ MOVIMIENTO EN PRODUCTOS, INVENTARIO Y PEDIDOS (y demás tablas) ══════════════════════════════════════════════════ */
+@keyframes filaEntra { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.content tbody tr { animation:filaEntra 0.45s cubic-bezier(0.22,1,0.36,1) both; transition:background-color 0.18s ease, box-shadow 0.18s ease; }
+.content tbody tr:nth-child(1){animation-delay:0.04s}
+.content tbody tr:nth-child(2){animation-delay:0.08s}
+.content tbody tr:nth-child(3){animation-delay:0.12s}
+.content tbody tr:nth-child(4){animation-delay:0.16s}
+.content tbody tr:nth-child(5){animation-delay:0.20s}
+.content tbody tr:nth-child(6){animation-delay:0.24s}
+.content tbody tr:nth-child(7){animation-delay:0.28s}
+.content tbody tr:nth-child(8){animation-delay:0.32s}
+.content tbody tr:nth-child(9){animation-delay:0.36s}
+.content tbody tr:nth-child(10){animation-delay:0.40s}
+.content tbody tr:nth-child(11){animation-delay:0.44s}
+.content tbody tr:nth-child(12){animation-delay:0.48s}
+.content tbody tr:nth-child(13){animation-delay:0.52s}
+.content tbody tr:nth-child(14){animation-delay:0.56s}
+.content tbody tr:nth-child(15){animation-delay:0.60s}
+.content tbody tr:nth-child(16){animation-delay:0.64s}
+.content tbody tr:nth-child(n+17) { animation:none; }
+.content tbody tr:hover { background:rgba(124,58,237,0.045); }
+.content tbody tr td img, .content .table-card img { transition:transform 0.35s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease; }
+.content tbody tr:hover td img { transform:scale(1.12); box-shadow:0 6px 16px rgba(76,29,149,0.18); }
+.content .btn, .content button { transition:transform 0.18s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease; }
+@media (hover:hover) and (pointer:fine) {
+  .content .btn-primary:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 8px 20px rgba(233,30,140,0.28); }
+  .content .stat-card:hover { transform:translateY(-3px); box-shadow:0 14px 34px rgba(76,29,149,0.13) !important; }
+  .content [onclick][style*="border-radius"]:not(button):hover { transform:translateY(-2px); }
+}
+.content .stat-card { animation:filaEntra 0.5s cubic-bezier(0.22,1,0.36,1) both; }
+.content .stat-card:nth-child(2){animation-delay:.05s} .content .stat-card:nth-child(3){animation-delay:.1s} .content .stat-card:nth-child(4){animation-delay:.15s}
+.content .stat-card:nth-child(5){animation-delay:.2s} .content .stat-card:nth-child(6){animation-delay:.25s} .content .stat-card:nth-child(n+7){animation-delay:.3s}
+@media (prefers-reduced-motion: reduce) { .content tbody tr, .content .stat-card { animation:none; } }
