@@ -3693,12 +3693,19 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
     if (msg) msg.textContent = `✏️ Generando catálogo PDF (${items.length} variantes)...`
 
     if (!window.jspdf) {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script')
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
-        s.onload = resolve; s.onerror = reject
-        document.head.appendChild(s)
-      })
+      // Se prueba cada fuente por turno (con límite de espera): si una está bloqueada o lenta en el celular de la clienta, sigue con la otra
+      const fuentes = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', 'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js']
+      for (const src of fuentes) {
+        if (window.jspdf) break
+        await new Promise((resolve) => {
+          const sc = document.createElement('script')
+          const fin = () => { clearTimeout(to); resolve() }
+          const to = setTimeout(() => { sc.remove(); resolve() }, 15000)
+          sc.src = src; sc.onload = fin; sc.onerror = () => { sc.remove(); fin() }
+          document.head.appendChild(sc)
+        })
+      }
+      if (!window.jspdf) throw new Error('No se pudo cargar el generador de PDF. Revisa tu internet o desactiva el bloqueador de anuncios y vuelve a intentar.')
     }
     const { jsPDF } = window.jspdf
 
@@ -3715,13 +3722,23 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
     const cellH = (pageH - marginTop - marginBottom - gapY * (rows - 1)) / rows
     const imgH = cellH - (conPrecio ? 70 : 50)   // con precio hay una línea más de texto debajo de la foto
 
+    // Mismo token durante toda la sesión: la foto se baja una sola vez (antes cada descarga las pedía todas de nuevo)
+    window._pcImgTok = window._pcImgTok || Date.now()
     const _cargarImg = url => new Promise(resolve => {
       if (!url) return resolve(null)
       const img = new Image(); img.crossOrigin = 'anonymous'
-      img.onload = () => resolve(img)
-      img.onerror = () => resolve(null)
-      img.src = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now()
+      const to = setTimeout(() => resolve(null), 15000)   // una foto lenta no deja el PDF colgado
+      img.onload = () => { clearTimeout(to); resolve(img) }
+      img.onerror = () => { clearTimeout(to); resolve(null) }
+      img.src = url + (url.includes('?') ? '&' : '?') + '_t=' + window._pcImgTok
     })
+    // Baja las fotos de varias en varias (antes una por una: con cientos de modelos tardaba minutos)
+    const _cargarVarias = async (urls) => {
+      const out = new Array(urls.length)
+      let i = 0
+      await Promise.all(Array.from({ length: 6 }, async () => { while (i < urls.length) { const k = i++; out[k] = await _cargarImg(urls[k]) } }))
+      return out
+    }
 
     const _drawContain = (ctx, img, x, y, w, h) => {
       ctx.save()
@@ -3746,15 +3763,17 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
 
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [pageW, pageH] })
     let primeraPagina = true
+    let _lienzo = null
     const catLabelClean = label.replace(/^[^\s]+\s/, '').toUpperCase()
 
     for (let pIdx = 0; pIdx < pages.length; pIdx++) {
       if (msg) msg.textContent = `✏️ Generando página ${pIdx + 1} de ${pages.length}...`
       const pageItems = pages[pIdx]
 
-      const canvas = document.createElement('canvas')
+      const canvas = _lienzo || (_lienzo = document.createElement('canvas'))   // un solo lienzo para todas las páginas: cuida la memoria del celular
       canvas.width = pageW; canvas.height = pageH
       const ctx = canvas.getContext('2d')
+      const _imgsPag = await _cargarVarias(pageItems.map(it => it.imgUrl))
 
       ctx.fillStyle = '#FAFAF8'; ctx.fillRect(0, 0, pageW, pageH)
 
@@ -3799,8 +3818,7 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
         const cellX = marginX + colIdx * (cellW + gapX)
         const cellY = marginTop + rowIdx * (cellH + gapY)
 
-        const img = await _cargarImg(item.imgUrl)
-        _drawContain(ctx, img, cellX, cellY, cellW, imgH)
+        _drawContain(ctx, _imgsPag[cellIdx], cellX, cellY, cellW, imgH)
 
         ctx.fillStyle = '#E8DDD5'; ctx.fillRect(cellX, cellY + imgH, cellW, 1)
 
@@ -3833,12 +3851,24 @@ window.pcDescargarCatalogoPorCategoria = async function(cat, label) {
     }
 
     const nombreArchivo = `catalogo_${cat}_${new Date().toISOString().slice(0,10)}.pdf`
-    pdf.save(nombreArchivo)
-    if (msg) { msg.textContent = `✅ Descargado!`; setTimeout(() => { msg.style.display = 'none' }, 4000) }
+    const blob = pdf.output('blob')
+    const urlPdf = URL.createObjectURL(blob)
+    // Dentro de WhatsApp / Instagram / Facebook el navegador integrado no deja descargar: se abre el PDF para guardarlo desde ahí
+    const enApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent || '')
+    let descargo = false
+    if (!enApp) {
+      try { const a = document.createElement('a'); a.href = urlPdf; a.download = nombreArchivo; document.body.appendChild(a); a.click(); a.remove(); descargo = true } catch (er) {}
+    }
+    if (msg) {
+      msg.style.display = 'block'
+      msg.innerHTML = (descargo ? '✅ ¡Descargado! ' : '✅ ¡Listo! ') + `<a href="${urlPdf}" target="_blank" rel="noopener" download="${nombreArchivo}" style="color:#E91E8C;font-weight:700;text-decoration:underline">Si no se descargó, toca aquí para abrirlo</a>`
+    }
+    if (!descargo && !enApp) window.open(urlPdf, '_blank')
+    setTimeout(() => URL.revokeObjectURL(urlPdf), 10 * 60 * 1000)
 
   } catch(e) {
     console.error(e)
-    if (msg) msg.textContent = 'Error generando el PDF: ' + e.message
+    if (msg) { msg.style.display = 'block'; msg.textContent = 'No se pudo generar el PDF: ' + ((e && e.message) || 'intenta de nuevo') }
   } finally {
     btns.forEach(b => b.disabled = false)
   }
