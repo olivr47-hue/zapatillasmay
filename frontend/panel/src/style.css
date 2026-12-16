@@ -1910,3 +1910,8 @@ body { background:linear-gradient(160deg,#f6f3ff 0%,#f3f1fa 45%,#fbf1f7 100%) fi
   .nav-item.active .nav-icon { filter:none; }
   .main { margin-left:calc(var(--sb-w) + 4px); width:calc(100% - var(--sb-w) - 4px); }
 }
+
+/* Cambio de sección con deslizamiento suave (como el video) */
+@keyframes slideSuave { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
+.content > * { animation:slideSuave 0.42s cubic-bezier(0.22,1,0.36,1) both; }
+@media (prefers-reduced-motion: reduce) { .content > * { animation:none; } }

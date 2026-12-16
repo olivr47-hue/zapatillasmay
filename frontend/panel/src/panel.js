@@ -18076,12 +18076,26 @@ async function cargarDashboard() {
       ]
       const BORDERS = ['#E91E8C','#7c3aed','#0891b2','#059669','#d97706','#dc2626']
 
-      const axisStyle = { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: 'rgba(148,163,184,0.08)' } }
+      // Gráficas finas y suaves (estilo moderno): sin recuadros, rejilla apenas visible, tooltip oscuro redondeado, animación suave.
+      const PASTEL = ['#c4b5fd', '#f9a8d4', '#a5f3fc', '#a7f3d0', '#fde68a', '#fda4af']
+      const degradado = (hex, a1 = 0.38) => (c) => {
+        const { ctx, chartArea } = c.chart
+        if (!chartArea) return 'transparent'
+        const g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom)
+        const r = parseInt(hex.slice(1, 3), 16), gg = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16)
+        g.addColorStop(0, `rgba(${r},${gg},${b},${a1})`); g.addColorStop(1, `rgba(${r},${gg},${b},0)`)
+        return g
+      }
+      const tooltipFino = { backgroundColor: '#18181b', titleColor: '#fff', bodyColor: '#e4e4e7', padding: 10, cornerRadius: 12, displayColors: false, boxPadding: 4 }
+      const ejeX = { ticks: { color: '#a1a1aa', font: { size: 10 } }, grid: { display: false }, border: { display: false } }
+      const ejeY = { ticks: { color: '#a1a1aa', font: { size: 10 }, maxTicksLimit: 5 }, grid: { color: 'rgba(124,58,237,0.07)', drawTicks: false }, border: { display: false } }
       const chartOpts = {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { x: axisStyle, y: axisStyle }
+        animation: { duration: 900, easing: 'easeOutQuart' },
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: tooltipFino },
+        scales: { x: ejeX, y: ejeY }
       }
 
       // Instancias guardadas para poder re-dimensionarlas al cambiar de pestaña
@@ -18099,21 +18113,21 @@ async function cargarDashboard() {
             datasets: [{
               data: ultimos7.map(d => d.total),
               borderColor: COLOR1,
-              backgroundColor: 'rgba(233,30,140,0.08)',
-              borderWidth: 2.5,
-              pointBackgroundColor: COLOR1,
-              pointBorderColor: 'white',
+              backgroundColor: degradado('#E91E8C', 0.28),
+              borderWidth: 2,
+              pointBackgroundColor: '#fff',
+              pointBorderColor: COLOR1,
               pointBorderWidth: 2,
-              pointRadius: 5,
-              pointHoverRadius: 7,
+              pointRadius: 0,
+              pointHoverRadius: 5,
               fill: true,
-              tension: 0.4
+              tension: 0.45
             }]
           },
           options: {
             ...chartOpts,
             plugins: { legend: { display: false },
-              tooltip: { callbacks: { label: ctx => ' $' + ctx.parsed.y.toLocaleString('es-MX',{maximumFractionDigits:0}) } }
+              tooltip: { ...tooltipFino, callbacks: { label: ctx => ' $' + ctx.parsed.y.toLocaleString('es-MX',{maximumFractionDigits:0}) } }
             }
           }
         })
@@ -18123,8 +18137,8 @@ async function cargarDashboard() {
       const elDias = document.getElementById('chart-dias')
       if (elDias && window.Chart) window._dashCharts.dias = new Chart(elDias, {
         type: 'bar',
-        data: { labels: diasNombre, datasets: [{ data: diasNombre.map(d => porDia[d]||0), backgroundColor: PALETTE, borderColor: BORDERS, borderWidth: 1.5, borderRadius: 6 }] },
-        options: { ...chartOpts, plugins: { legend: { display: false } } }
+        data: { labels: diasNombre, datasets: [{ data: diasNombre.map(d => porDia[d]||0), backgroundColor: (c) => { const v = c.dataset.data, m = Math.max(...v); return v[c.dataIndex] === m && m > 0 ? '#18181b' : '#e0d7fb' }, hoverBackgroundColor: '#7c3aed', borderWidth: 0, borderRadius: 999, borderSkipped: false, maxBarThickness: 16 }] },
+        options: { ...chartOpts, interaction: { mode: 'nearest', intersect: true } }
       })
 
       // Dona: canal
@@ -18134,8 +18148,8 @@ async function cargarDashboard() {
       if (elCanales && window.Chart && canalesLabels.length > 0) {
         window._dashCharts.canales = new Chart(elCanales, {
           type: 'doughnut',
-          data: { labels: canalesLabels, datasets: [{ data: canalesVals, backgroundColor: PALETTE, borderColor: BORDERS, borderWidth: 2 }] },
-          options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: $${ctx.parsed.toLocaleString('es-MX',{maximumFractionDigits:0})}` } } } }
+          data: { labels: canalesLabels, datasets: [{ data: canalesVals, backgroundColor: BORDERS, borderWidth: 0, spacing: 4, borderRadius: 10, hoverOffset: 4 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '82%', animation: { duration: 900, easing: 'easeOutQuart' }, plugins: { legend: { display: false }, tooltip: { ...tooltipFino, callbacks: { label: ctx => ` ${ctx.label}: $${ctx.parsed.toLocaleString('es-MX',{maximumFractionDigits:0})}` } } } }
         })
         // Leyenda lateral
         const totalCanal = canalesVals.reduce((s,v) => s+v, 0)
@@ -18158,8 +18172,8 @@ async function cargarDashboard() {
         const md = Object.entries(porMes).slice(-6)
         const cfgMeses = {
           type: 'line',
-          data: { labels: md.map(([m])=>m), datasets: [{ data: md.map(([,v])=>v), borderColor: COLOR2, backgroundColor: 'rgba(124,58,237,0.07)', borderWidth: 2, pointBackgroundColor: COLOR2, pointBorderColor: 'white', pointBorderWidth: 2, pointRadius: 4, fill: true, tension: 0.4 }] },
-          options: { ...chartOpts, plugins: { legend: { display: false } } }
+          data: { labels: md.map(([m])=>m), datasets: [{ data: md.map(([,v])=>v), borderColor: COLOR2, backgroundColor: degradado('#7c3aed', 0.26), borderWidth: 2, pointBackgroundColor: '#fff', pointBorderColor: COLOR2, pointBorderWidth: 2, pointRadius: 0, pointHoverRadius: 5, fill: true, tension: 0.45 }] },
+          options: { ...chartOpts }
         }
         window._dashChartConfigs.meses = cfgMeses
         window._dashCharts.meses = new Chart(elMeses, cfgMeses)
@@ -18170,8 +18184,8 @@ async function cargarDashboard() {
       if (elPagos && window.Chart && Object.keys(porPago).length > 0) {
         const cfgPagos = {
           type: 'doughnut',
-          data: { labels: Object.keys(porPago), datasets: [{ data: Object.values(porPago), backgroundColor: PALETTE, borderColor: BORDERS, borderWidth: 2 }] },
-          options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } } } }
+          data: { labels: Object.keys(porPago), datasets: [{ data: Object.values(porPago), backgroundColor: BORDERS, borderWidth: 0, spacing: 4, borderRadius: 10, hoverOffset: 4 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '80%', animation: { duration: 900, easing: 'easeOutQuart' }, plugins: { legend: { display: false }, tooltip: { ...tooltipFino, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } } } }
         }
         window._dashChartConfigs.pagos = cfgPagos
         window._dashCharts.pagos = new Chart(elPagos, cfgPagos)
