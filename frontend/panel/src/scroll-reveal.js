@@ -13,7 +13,7 @@
       e.classList.add('mv-in')
       setTimeout(() => { e.classList.remove('mv', 'mv-in'); e.style.removeProperty('--mvd') }, 1100)   // devuelve sus transiciones normales (hover, etc.)
     })
-  }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' })
+  }, { threshold: 0, rootMargin: '0px 0px -5% 0px' })
   const vh = () => window.innerHeight || 800
   let pendiente = false
   function revisar() {
@@ -26,6 +26,7 @@
       e.dataset.mvListo = '1'
       if (e.parentElement && e.parentElement.classList.contains('content')) return   // la página completa ya tiene su propia entrada
       if (r.top < vh() * 0.92) return                                     // ya visible al abrir: no se oculta
+      if (r.height > vh() * 1.2) return                                   // listas enormes (Clientes, Pedidos): nunca se ocultan, su botón de arriba tiene que verse siempre
       const p = e.parentElement, n = grupos.get(p) || 0
       grupos.set(p, n + 1)
       e.classList.add('mv')
