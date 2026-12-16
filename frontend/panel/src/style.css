@@ -1869,3 +1869,44 @@ td:last-child,  th:last-child  { padding-right:18px; }
 }
 #atencion-hoy-card button[data-ir] { border:0 !important; border-radius:16px !important; background:#f6f3ff !important; }
 #atencion-hoy-card button[data-ir][style*="fdf2f8"] { background:#fdeaf4 !important; }
+
+/* ══ PORTAL COMPLETO, ESTILO «DASHBOARD V18» ═════════════════════════════════════════════════════════════════════════
+   Fondo suave, barra lateral flotante y redondeada, tarjetas blancas sin borde, campos y botones redondeados.
+   Es solo apariencia: no cambia ninguna función. */
+:root { --bg:#f3f1fa; --radius-l:20px; --border:#ebe8f5; }
+body { background:linear-gradient(160deg,#f6f3ff 0%,#f3f1fa 45%,#fbf1f7 100%) fixed; }
+
+.topbar { background:transparent; border-bottom:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.topbar h1 { font-size:1.15rem !important; font-weight:700 !important; letter-spacing:-0.02em; }
+
+.stat-card, .table-card {
+  border:0 !important; border-radius:22px !important;
+  box-shadow:0 1px 2px rgba(76,29,149,0.04), 0 10px 30px rgba(76,29,149,0.07) !important;
+}
+.table-header { border-bottom:1px solid #f1eefa; }
+.form-input { border:1px solid #e7e3f4; border-radius:12px; background:#fff; padding:10px 14px; }
+.form-input:focus { border-color:#a78bfa; box-shadow:0 0 0 3px rgba(167,139,250,0.22); }
+.form-input:hover:not(:focus) { border-color:#d4c9f5; }
+.btn-secondary { border-color:#e7e3f4; background:#fff; }
+.content table th { font-size:0.7rem; font-weight:600; color:var(--text-3); text-transform:none; letter-spacing:0; }
+
+@media (min-width:901px) {
+  .sidebar {
+    left:14px; top:14px; bottom:14px; min-height:0; width:calc(var(--sb-w) - 14px);
+    border:0; border-radius:28px;
+    background:linear-gradient(180deg,#16161f 0%,#0c0c17 100%);
+    box-shadow:0 18px 50px rgba(24,24,40,0.28);
+  }
+  .sidebar::after { display:none; }
+  .sidebar-logo { border-bottom:0; padding:24px 20px 12px; }
+  .nav-section { color:rgba(148,163,184,0.45); }
+  .nav-item { border-radius:14px; padding:9px 12px; margin-bottom:2px; }
+  .nav-item:hover { background:rgba(255,255,255,0.07); transform:none; }
+  .nav-item.active {
+    background:rgba(255,255,255,0.13); border:1px solid transparent; color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  .nav-item.active::before { display:none; }
+  .nav-item.active .nav-icon { filter:none; }
+  .main { margin-left:calc(var(--sb-w) + 4px); width:calc(100% - var(--sb-w) - 4px); }
+}
