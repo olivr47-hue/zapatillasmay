@@ -1915,3 +1915,7 @@ body { background:linear-gradient(160deg,#f6f3ff 0%,#f3f1fa 45%,#fbf1f7 100%) fi
 @keyframes slideSuave { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
 .content > * { animation:slideSuave 0.42s cubic-bezier(0.22,1,0.36,1) both; }
 @media (prefers-reduced-motion: reduce) { .content > * { animation:none; } }
+
+/* Aparición al hacer scroll (scroll-reveal.js) */
+.mv { opacity:0; transform:translateY(30px) scale(0.985); transition:opacity 0.65s ease var(--mvd,0s), transform 0.8s cubic-bezier(0.22,1,0.36,1) var(--mvd,0s); will-change:opacity,transform; }
+.mv.mv-in { opacity:1; transform:none; }
