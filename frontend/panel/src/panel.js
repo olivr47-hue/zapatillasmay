@@ -29781,8 +29781,8 @@ window._buzonRedactar = (paraPrefill = '', asuntoPrefill = '', responderA = '') 
                         style="width:100%;box-sizing:border-box;border:none;outline:none;resize:none;overflow:hidden;font-size:0.95rem;line-height:1.7;color:#3d322b;font-family:inherit;min-height:140px"></textarea>
             </div>
             <div style="padding:0 20px 18px">
-              <div style="border-top:3px solid #b5687a;display:flex;gap:14px;padding-top:12px;align-items:flex-start">
-                <img src="https://zapatillasmay.mx/images/logosolo.png" alt="" style="width:50px;height:auto;flex-shrink:0">
+              <div style="border-top:3px solid #b5687a;display:flex;gap:14px;padding-top:12px;align-items:center">
+                <img src="https://zapatillasmay.mx/images/logosolo.png" alt="" style="width:100px;height:auto;flex-shrink:0">
                 <div style="border-left:1px solid #eadfd8;padding-left:12px;font-size:12px;line-height:1.8;color:#5b4d44">
                   <div id="rz-firma-prev" style="font-size:14px;font-weight:700;color:#2A1A0E">Equipo Zapatillas May</div>
                   📱 WhatsApp 479 224 4560<br>✉️ contacto@zapatillasmay.mx<br>🌐 zapatillasmay.mx<br>📍 León, Guanajuato · Envíos a todo México
