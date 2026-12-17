@@ -208,6 +208,11 @@ def buzon_enviar(body: dict):
     html = body.get("html") or ""
     cc = (body.get("cc") or "").strip()
     responder_a = (body.get("responder_a") or "").strip()
+    # Si llega el texto plano, se arma con la plantilla de la marca y la firma de quien lo manda
+    texto = (body.get("texto") or "").strip()
+    if texto:
+        from email_utils import email_redactado
+        html = email_redactado(texto, body.get("firma_nombre") or "", body.get("firma_cargo") or "")
     if not para or "@" not in para:
         return JSONResponse(status_code=400, content={"error": "Destinatario inválido"})
     if not html.strip():

@@ -29751,7 +29751,7 @@ window._buzonRedactar = (paraPrefill = '', asuntoPrefill = '', responderA = '') 
   ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px'
   ov.onclick = (ev) => { if (ev.target === ov) ov.remove() }
   ov.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:600px;width:100%;max-height:90vh;overflow-y:auto;padding:1.5rem">
+    <div style="background:#fff;border-radius:14px;max-width:680px;width:100%;max-height:92vh;overflow-y:auto;padding:1.5rem">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
         <p style="margin:0;font-weight:700;font-size:1rem">${responderA ? 'Responder' : 'Redactar correo'}</p>
         <button onclick="document.getElementById('modal-buzon-redactar').remove()" aria-label="Cerrar" style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#888">×</button>
@@ -29763,8 +29763,34 @@ window._buzonRedactar = (paraPrefill = '', asuntoPrefill = '', responderA = '') 
                style="padding:0.6rem 0.7rem;border:1px solid #ddd;border-radius:8px;font-size:0.85rem;font-family:inherit">
         <input id="rz-asunto" placeholder="Asunto" value="${_escSugerencia(asuntoPrefill || '')}"
                style="padding:0.6rem 0.7rem;border:1px solid #ddd;border-radius:8px;font-size:0.85rem;font-family:inherit">
-        <textarea id="rz-cuerpo" placeholder="Escribe tu mensaje..." rows="10"
-                  style="padding:0.7rem;border:1px solid #ddd;border-radius:8px;font-size:0.88rem;font-family:inherit;resize:vertical"></textarea>
+        <div style="display:flex;gap:8px">
+          <input id="rz-firma-nombre" placeholder="Firmar como (tu nombre)" value="${_escSugerencia(localStorage.getItem('correo_firma_nombre') || '')}"
+                 style="flex:1;padding:0.6rem 0.7rem;border:1px solid #ddd;border-radius:8px;font-size:0.85rem;font-family:inherit">
+          <input id="rz-firma-cargo" placeholder="Puesto (opcional)" value="${_escSugerencia(localStorage.getItem('correo_firma_cargo') || '')}"
+                 style="flex:1;padding:0.6rem 0.7rem;border:1px solid #ddd;border-radius:8px;font-size:0.85rem;font-family:inherit">
+        </div>
+        <!-- La hoja: así se verá el correo. El texto crece conforme escribes y la firma va al final con los datos del negocio -->
+        <div style="background:#f4eeea;border-radius:12px;padding:14px">
+          <div style="background:#fff;border-radius:12px;overflow:hidden;font-family:Arial,Helvetica,sans-serif">
+            <div style="text-align:center;padding:18px 16px 12px;border-bottom:4px solid #b5687a">
+              <img src="https://zapatillasmay.mx/images/logosolo.png" alt="Zapatillas May" style="width:170px;max-width:60%;height:auto">
+              <div style="font-size:11px;color:#a67c6a;letter-spacing:.8px;margin-top:4px">Calzado para dama · León, Guanajuato</div>
+            </div>
+            <div style="padding:18px 20px 6px">
+              <textarea id="rz-cuerpo" placeholder="Escribe tu mensaje..." rows="6" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"
+                        style="width:100%;box-sizing:border-box;border:none;outline:none;resize:none;overflow:hidden;font-size:0.95rem;line-height:1.7;color:#3d322b;font-family:inherit;min-height:140px"></textarea>
+            </div>
+            <div style="padding:0 20px 18px">
+              <div style="border-top:3px solid #b5687a;display:flex;gap:14px;padding-top:12px;align-items:flex-start">
+                <img src="https://zapatillasmay.mx/images/logosolo.png" alt="" style="width:100px;height:auto;flex-shrink:0">
+                <div style="border-left:1px solid #eadfd8;padding-left:12px;font-size:12px;line-height:1.8;color:#5b4d44">
+                  <div id="rz-firma-prev" style="font-size:14px;font-weight:700;color:#2A1A0E">Equipo Zapatillas May</div>
+                  📱 WhatsApp 479 224 4560<br>✉️ contacto@zapatillasmay.mx<br>🌐 zapatillasmay.mx<br>📍 León, Guanajuato · Envíos a todo México
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div id="rz-error" style="display:none;color:#dc2626;font-size:0.8rem"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px">
           <button class="btn btn-secondary" onclick="document.getElementById('modal-buzon-redactar').remove()">Cancelar</button>
@@ -29773,6 +29799,9 @@ window._buzonRedactar = (paraPrefill = '', asuntoPrefill = '', responderA = '') 
       </div>
     </div>`
   document.body.appendChild(ov)
+  const _fn = document.getElementById('rz-firma-nombre'), _fp = document.getElementById('rz-firma-prev'), _fc = document.getElementById('rz-firma-cargo')
+  const _pintaFirma = () => { _fp.textContent = (_fn.value.trim() || 'Equipo Zapatillas May') + (_fc.value.trim() ? ' · ' + _fc.value.trim() : '') }
+  _fn.oninput = _fc.oninput = _pintaFirma; _pintaFirma()
   document.getElementById(responderA ? 'rz-cuerpo' : 'rz-para').focus()
 }
 
@@ -29797,12 +29826,14 @@ window._buzonEnviar = async (responderA) => {
   const btn = document.getElementById('rz-enviar-btn')
   btn.disabled = true
   btn.textContent = 'Enviando...'
-  const htmlBody = cuerpo.split('\n').map(l => `<p style="margin:0 0 10px">${l}</p>`).join('')
+  const firmaNombre = document.getElementById('rz-firma-nombre').value.trim()
+  const firmaCargo = document.getElementById('rz-firma-cargo').value.trim()
+  localStorage.setItem('correo_firma_nombre', firmaNombre); localStorage.setItem('correo_firma_cargo', firmaCargo)
   try {
     const res = await fetch(`${API}/emails/buzon/enviar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ para, cc, asunto, html: htmlBody, responder_a: responderA || '' })
+      body: JSON.stringify({ para, cc, asunto, texto: cuerpo, firma_nombre: firmaNombre, firma_cargo: firmaCargo, responder_a: responderA || '' })
     })
     const data = await res.json()
     if (!res.ok || data.error) {

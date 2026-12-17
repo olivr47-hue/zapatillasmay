@@ -182,13 +182,20 @@ def _enviar_zeptomail(to: str, subject: str, html: str, bcc: str = None, reply_t
 
 # ── Plantillas ────────────────────────────────────────────────────
 
-def _base_html(contenido: str, preheader: str = "") -> str:
+def _base_html(contenido: str, preheader: str = "", cta: bool = True) -> str:
     """Marco común de todos los correos. Hecho con tablas (no flex/grid) para que se vea igual en Gmail, Outlook y Apple Mail,
     con texto de vista previa (preheader), botones que no se rompen y pie con contacto."""
     pre = (
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px">'
         f'{_h.escape(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>'
     ) if preheader else ""
+    cta_html = f"""    <tr><td style="padding:8px 28px 28px 28px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#faf5f1;border-radius:12px;padding:16px">
+        <span style="font-size:13px;color:#7a6a60;line-height:1.6">¿Tienes alguna duda? Respondemos rápido por WhatsApp</span><br>
+        <a href="https://wa.me/5214792244560" style="display:inline-block;margin-top:10px;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:10px 22px;border-radius:50px">💬 Escribir por WhatsApp</a>
+      </td></tr></table>
+    </td></tr>
+"""  if cta else ""
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><title>Zapatillas May</title></head>
@@ -203,12 +210,7 @@ def _base_html(contenido: str, preheader: str = "") -> str:
       <span style="display:block;margin-top:6px;font-size:12px;color:#a67c6a;letter-spacing:.8px">Calzado para dama · León, Guanajuato</span>
     </td></tr>
     <tr><td style="padding:32px 28px 8px 28px">{contenido}</td></tr>
-    <tr><td style="padding:8px 28px 28px 28px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#faf5f1;border-radius:12px;padding:16px">
-        <span style="font-size:13px;color:#7a6a60;line-height:1.6">¿Tienes alguna duda? Respondemos rápido por WhatsApp</span><br>
-        <a href="https://wa.me/5214792244560" style="display:inline-block;margin-top:10px;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:10px 22px;border-radius:50px">💬 Escribir por WhatsApp</a>
-      </td></tr></table>
-    </td></tr>
+{cta_html}
     <tr><td align="center" style="background:#2A1A0E;padding:18px 24px">
       <span style="font-size:12px;color:#d9c9bd;line-height:1.7">Envíos a todo México · Pago seguro<br>
       <a href="https://zapatillasmay.mx" style="color:#e8b4a0;text-decoration:none">zapatillasmay.mx</a>
@@ -217,6 +219,46 @@ def _base_html(contenido: str, preheader: str = "") -> str:
   </table>
 </td></tr></table>
 </body></html>"""
+
+
+def _firma_html(nombre: str = "", cargo: str = "") -> str:
+    """Firma que cierra los correos que salen del panel: quién escribe, cómo contactarlos y la marca. Tablas, para que se vea igual en todos los clientes de correo."""
+    nombre = _h.escape((nombre or "").strip()) or "Equipo Zapatillas May"
+    cargo = _h.escape((cargo or "").strip())
+    linea_cargo = f'<div style="font-size:13px;color:#a67c6a;margin-top:2px">{cargo}</div>' if cargo else ""
+    return f"""
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;border-top:3px solid #b5687a"><tr>
+        <td style="padding:16px 0 4px;vertical-align:top;width:150px">
+          <a href="https://zapatillasmay.mx"><img src="https://zapatillasmay.mx/images/logosolo.png" width="130" alt="Zapatillas May" style="display:block;width:130px;height:auto;border:0"></a>
+        </td>
+        <td style="padding:16px 0 4px 14px;vertical-align:top;font-family:Arial,Helvetica,sans-serif;border-left:1px solid #eadfd8">
+          <div style="font-size:15px;font-weight:700;color:#2A1A0E;letter-spacing:.3px">{nombre}</div>
+          {linea_cargo}
+          <div style="font-size:13px;line-height:1.9;color:#5b4d44;margin-top:8px">
+            📱 <a href="https://wa.me/5214792244560" style="color:#5b4d44;text-decoration:none">WhatsApp 479 224 4560</a><br>
+            ✉️ <a href="mailto:contacto@zapatillasmay.mx" style="color:#5b4d44;text-decoration:none">contacto@zapatillasmay.mx</a><br>
+            🌐 <a href="https://zapatillasmay.mx" style="color:#5b4d44;text-decoration:none">zapatillasmay.mx</a><br>
+            📍 León, Guanajuato · Envíos a todo México
+          </div>
+        </td>
+      </tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr>
+        <td align="center" style="background:#2A1A0E;border-radius:8px;padding:9px 12px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#d9c9bd">
+          Calzado para dama · <span style="color:#e8b4a0;font-weight:700">Zapatillas May</span>
+        </td></tr></table>"""
+
+
+def email_redactado(texto: str, nombre_firma: str = "", cargo_firma: str = "") -> str:
+    """Correo escrito a mano desde el panel (buzón): plantilla de la marca + el texto tal cual (escapado, con saltos de línea
+    y links tocables) + firma de quien lo envía."""
+    import re as _re
+    cuerpo = _h.escape(texto or "")
+    cuerpo = _re.sub(r'((?:https?://|www\.)[^\s<]+)', lambda m: (
+        f'<a href="{m.group(1) if m.group(1).lower().startswith("http") else "https://" + m.group(1)}" '
+        f'style="color:#b5687a;font-weight:700;word-break:break-all">{m.group(1)}</a>'), cuerpo)
+    cuerpo = cuerpo.replace("\r\n", "\n").replace("\n", "<br>")
+    contenido = f'<div style="font-size:15px;line-height:1.75;color:#3d322b">{cuerpo}</div>{_firma_html(nombre_firma, cargo_firma)}'
+    return _base_html(contenido, (texto or "")[:110], cta=False)
 
 
 def _boton(texto: str, url: str, color: str = "#b5687a") -> str:
@@ -507,6 +549,7 @@ def email_mensaje_cliente(nombre: str, mensaje: str, productos: list = None):
       <p style="margin:0 0 22px;font-size:15px;line-height:1.75;color:#5b4d44">{cuerpo}</p>
       {_tarjetas_productos(productos)}
       {_boton("Ver los modelos →", "https://zapatillasmay.mx")}
+      {_firma_html()}
       <p style="margin:22px 0 0;font-size:11px;color:#a89a90;text-align:center;line-height:1.6">
         Recibes este correo porque eres clienta de Zapatillas May. Si ya no quieres recibir mensajes, responde con la palabra BAJA.</p>"""
     return _base_html(contenido, (mensaje or "")[:110])
