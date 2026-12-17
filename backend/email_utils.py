@@ -228,8 +228,8 @@ def _firma_html(nombre: str = "", cargo: str = "") -> str:
     linea_cargo = f'<div style="font-size:13px;color:#a67c6a;margin-top:2px">{cargo}</div>' if cargo else ""
     return f"""
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;border-top:3px solid #b5687a"><tr>
-        <td style="padding:16px 0 4px;vertical-align:top;width:150px">
-          <a href="https://zapatillasmay.mx"><img src="https://zapatillasmay.mx/images/logosolo.png" width="130" alt="Zapatillas May" style="display:block;width:130px;height:auto;border:0"></a>
+        <td style="padding:16px 0 4px;vertical-align:top;width:75px">
+          <a href="https://zapatillasmay.mx"><img src="https://zapatillasmay.mx/images/logosolo.png" width="65" alt="Zapatillas May" style="display:block;width:65px;height:auto;border:0"></a>
         </td>
         <td style="padding:16px 0 4px 14px;vertical-align:top;font-family:Arial,Helvetica,sans-serif;border-left:1px solid #eadfd8">
           <div style="font-size:15px;font-weight:700;color:#2A1A0E;letter-spacing:.3px">{nombre}</div>
