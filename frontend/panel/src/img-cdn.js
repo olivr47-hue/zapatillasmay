@@ -14,11 +14,14 @@ export function zmCdn(u) {
 // Copia propia (espejo en Supabase, servida por el Worker): webp de 160/480/1000 px. No gasta Cloudinary.
 const ESP = 'https://img.zapatillasmay.mx/m/'
 const RE_CLAVE = /\/image\/upload\/(?:[^/]+\/)*?(v\d+\/[^?#]+)/
+// Carpetas de Cloudinary que NO se espejan (no son fotos del catalogo)
+const RE_SIN_COPIA = /^v\d+\/(wa_media|comprobantes|catalogos|catalogos_auto|resenas|resenas_tiktok|marketplace|_prueba)\//
 export function zmEsp(url, w) {
   if (!url || typeof url !== 'string' || url.indexOf(CLD.slice(0, 40)) !== 0) return null
   try { if (localStorage.getItem('zm_img') === 'cloudinary') return null } catch (e) {}
   const m = url.match(RE_CLAVE)
   if (!m) return null
+  if (RE_SIN_COPIA.test(m[1])) return null   // WhatsApp, comprobantes, marketplace propio, catalogos: no estan en la copia
   const a = w <= 160 ? 160 : w <= 480 ? 480 : 1000
   return ESP + a + '/' + m[1] + '.webp'
 }
@@ -45,7 +48,7 @@ if (typeof window !== 'undefined' && !window.__zmImgListo) {
     if (estado !== '1' && src.indexOf(ESP) === 0) {   // la copia propia no existe: se pide el original a Cloudinary
       t.setAttribute('data-zm-fb', '1')
       const mm = src.match(/\/m\/\d+\/(v\d+\/.+)\.webp$/)
-      if (mm) { t.removeAttribute('srcset'); t.setAttribute('src', CLD + 'w_480,f_auto,q_auto/' + mm[1]); return }
+      if (mm) { t.removeAttribute('srcset'); t.setAttribute('src', CLD + mm[1]); return }
     }
     if (estado !== '1' && (src.indexOf(CDN) === 0 || srcset.indexOf(CDN) !== -1)) {
       t.setAttribute('data-zm-fb', '1')   // primera falla: se vuelve a pedir a Cloudinary

@@ -1,4 +1,6 @@
 import { zmEsp } from './img-cdn.js'
+// Miniaturas del panel: copia propia (webp 160/480) en vez de la foto original de Cloudinary; si no hay copia, la misma URL de siempre
+const _zmT = (u, w) => (u && zmEsp(u, w)) || u
 import QRCode from 'qrcode'
 import './redes.js'
 import './analytics.js'
@@ -976,7 +978,7 @@ async function cargarOrdenes(containerId, sucursalIdForzada) {
               <div class="orden-item" data-urgente="${p.urgente}" data-nombre="${(p.nombre||'').toLowerCase().replace(/"/g,'')}" data-sku="${(p.sku||'').toLowerCase()}" style="padding:1rem 1.5rem;border-bottom:1px solid #f5f5f5;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
                 <input type="checkbox" class="orden-check" data-id="${p.producto_id}" onchange="actualizarSeleccion('${p.producto_id}', this.checked)"
                        style="width:18px;height:18px;cursor:pointer;accent-color:#E91E8C;flex-shrink:0">
-                ${p.imagen ? `<img src="${p.imagen}" style="width:52px;height:52px;object-fit:contain;background:#f5f5f5;border-radius:8px;flex-shrink:0">` : `<div style="width:52px;height:52px;background:#f5f5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.5rem">👠</div>`}
+                ${p.imagen ? `<img src="${_zmT(p.imagen, 160)}" style="width:52px;height:52px;object-fit:contain;background:#f5f5f5;border-radius:8px;flex-shrink:0">` : `<div style="width:52px;height:52px;background:#f5f5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.5rem">👠</div>`}
                 <div style="flex:1;min-width:140px">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
                     <p style="font-weight:700;font-size:0.9rem">${p.nombre}</p>
@@ -1502,7 +1504,7 @@ window.imprimirOrden = () => {
 </style>
 </head><body>
   <div class="encabezado">
-    <img src="${_LOGO_ZM_URL}" alt="Zapatillas May">
+    <img src="${_zmT(_LOGO_ZM_URL, 480)}" alt="Zapatillas May">
     <div>
       <h1>Orden de compra</h1>
       <p style="margin:0;color:#888;font-size:11px">Zapatillas May</p>
@@ -2043,7 +2045,7 @@ async function cargarRendimientoModelos() {
   const vacio = (t) => `<p style="color:var(--text-3);font-size:0.84rem;margin:4px 0">${t}</p>`
   const flecha = (c) => c == null ? '<span style="color:var(--text-3)">nuevo</span>' : c === 0 ? '<span style="color:var(--text-3)">=</span>'
     : `<span style="color:${c > 0 ? '#10b981' : '#dc2626'};font-weight:700">${c > 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`
-  const foto = (u) => u ? `<img src="${_e(u)}" alt="" loading="lazy" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;background:var(--pink-soft)">` : '<span style="width:34px;height:34px;border-radius:7px;background:var(--pink-soft);flex-shrink:0"></span>'
+  const foto = (u) => u ? `<img src="${_zmT(_e(u), 160)}" alt="" loading="lazy" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;background:var(--pink-soft)">` : '<span style="width:34px;height:34px;border-radius:7px;background:var(--pink-soft);flex-shrink:0"></span>'
   const barras = (lista, max) => lista.length ? lista.map(x => `
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
       <span style="width:84px;font-size:0.78rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${_e(x.nombre)}">${_e(x.nombre)}</span>
@@ -4306,7 +4308,7 @@ async function _cargarDatosAnalisisPesados() {
                  style="background:white;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;transition:box-shadow 0.15s"
                  onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.07)'" onmouseout="this.style.boxShadow=''">
               ${p.imagen_principal
-                ? `<img src="${p.imagen_principal}" style="width:48px;height:48px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">`
+                ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:48px;height:48px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">`
                 : `<div style="width:48px;height:48px;background:#f8fafc;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;color:#cbd5e1">👠</div>`}
               <div style="flex:1;min-width:130px">
                 <p style="font-weight:700;font-size:0.88rem;color:#0f172a;margin-bottom:2px">${p.nombre}</p>
@@ -4404,7 +4406,7 @@ async function _cargarDatosAnalisisPesados() {
             <div style="background:white;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:10px">
               <!-- cabecera del producto -->
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-                ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">` : ''}
+                ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">` : ''}
                 <div style="flex:1">
                   <p style="font-weight:700;font-size:0.88rem;color:#0f172a">${p.nombre}</p>
                   <p style="font-size:0.7rem;color:#94a3b8">${p.ventas.d90} pares en 90d · ${tieneColores ? p.tallasDesglosadas.length + ' colores con ventas' : p.tallasData.filter(t=>t.total>0).length + ' tallas con movimiento'}</p>
@@ -4451,7 +4453,7 @@ async function _cargarDatosAnalisisPesados() {
         return `
         <div style="background:white;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:10px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-flow:row wrap">
-            ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8fafc">` : ''}
+            ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8fafc">` : ''}
             <div style="flex:1">
               <p style="font-weight:700;font-size:0.88rem;color:#0f172a">${p.nombre}</p>
               <p style="font-size:0.7rem;color:#94a3b8">${p.variantesData.filter(v=>v.total>0).length} de ${p.variantesData.length} variantes con ventas</p>
@@ -4519,7 +4521,7 @@ async function _cargarDatosAnalisisPesados() {
         <button onclick="switchTabAnalisis('rotacion')" style="background:none;border:none;color:#E91E8C;font-weight:700;font-size:0.82rem;cursor:pointer;margin-bottom:14px;padding:0">← Volver a Rotación</button>
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:1.25rem;flex-wrap:wrap">
           ${p.imagen_principal
-            ? `<img src="${p.imagen_principal}" style="width:56px;height:56px;object-fit:contain;border-radius:10px;background:#f8fafc">`
+            ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:56px;height:56px;object-fit:contain;border-radius:10px;background:#f8fafc">`
             : `<div style="width:56px;height:56px;background:#f8fafc;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:#cbd5e1">👠</div>`}
           <div>
             <p style="font-weight:800;font-size:1.05rem;color:#0f172a">${p.nombre}</p>
@@ -4755,7 +4757,7 @@ window._renderTallasRapido = (filtro) => {
       const cols = p.colores || []
       return `<div style="background:white;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:10px">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-          ${p.imagen_principal ? `<img src="${_invEsc(p.imagen_principal)}" loading="lazy" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">` : ''}
+          ${p.imagen_principal ? `<img src="${_zmT(_invEsc(p.imagen_principal), 160)}" loading="lazy" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#f8fafc;flex-shrink:0">` : ''}
           <div style="flex:1"><p style="font-weight:700;font-size:0.88rem;color:#0f172a">${_invEsc(p.nombre)}</p>
             <p style="font-size:0.7rem;color:#94a3b8">${p.d90 || 0} pares en 90d · ${cols.length ? cols.length + ' colores con ventas' : (p.tallas || []).filter(t => t.total > 0).length + ' tallas con movimiento'}</p></div>
           ${top ? `<div style="background:#fdf2f8;border:1px solid #fbcfe8;border-radius:8px;padding:5px 12px;text-align:center;flex-shrink:0"><p style="font-size:0.6rem;color:#9d174d;font-weight:700;text-transform:uppercase">Talla global top</p><p style="font-size:1.05rem;font-weight:800;color:#be185d;line-height:1.2">T${_invEsc(top.talla)}</p><p style="font-size:0.62rem;color:#9d174d">${top.total} pares</p></div>` : ''}
@@ -4781,7 +4783,7 @@ window._renderVariantesRapido = () => {
     const win = top[0]
     return `<div style="background:white;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-flow:row wrap">
-        ${p.imagen_principal ? `<img src="${_invEsc(p.imagen_principal)}" loading="lazy" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8fafc">` : ''}
+        ${p.imagen_principal ? `<img src="${_zmT(_invEsc(p.imagen_principal), 160)}" loading="lazy" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8fafc">` : ''}
         <div style="flex:1"><p style="font-weight:700;font-size:0.88rem;color:#0f172a">${_invEsc(p.nombre)}</p>
           <p style="font-size:0.7rem;color:#94a3b8">${p.variantes.filter(v => v.total > 0).length} de ${p.variantes.length} variantes con ventas</p></div>
         ${win && win.total > 0 ? `<span style="background:#eff6ff;color:#1d4ed8;padding:4px 10px;border-radius:8px;font-size:0.72rem;font-weight:700">⭐ ${_invEsc(win.label || '')} — ${win.total} vendidos</span>` : ''}
@@ -6336,7 +6338,7 @@ window.forzarReconexionWA = async () => {
       const src = data.qr.startsWith('data:') ? data.qr : 'data:image/png;base64,' + data.qr
       qrDiv.innerHTML = `
         <p style="color:#2e7d32;font-size:0.82rem;margin-bottom:8px">✅ Escanea este QR con WhatsApp en tu celular</p>
-        <img src="${src}" style="width:220px;height:220px;display:block;margin:0 auto">
+        <img src="${_zmT(src, 480)}" style="width:220px;height:220px;display:block;margin:0 auto">
         <p style="color:#888;font-size:0.75rem;margin-top:8px">El QR expira en ~20 segundos. Si expira, vuelve a hacer clic.</p>`
       if (window._waEstadoInterval) clearInterval(window._waEstadoInterval)
       window._waEstadoInterval = setInterval(async () => {
@@ -6377,7 +6379,7 @@ window.mostrarQRWhatsApp = async () => {
     const data = await res.json()
     if (data.qr) {
       const src = data.qr.startsWith('data:') ? data.qr : 'data:image/png;base64,' + data.qr
-      qrDiv.innerHTML = `<img src="${src}" style="width:220px;height:220px;display:block">`
+      qrDiv.innerHTML = `<img src="${_zmT(src, 480)}" style="width:220px;height:220px;display:block">`
       // Pooling para detectar conexión exitosa
       if (window._waEstadoInterval) clearInterval(window._waEstadoInterval)
       window._waEstadoInterval = setInterval(async () => {
@@ -6600,7 +6602,7 @@ window._renderModelosCampana = (prods) => {
     <div onclick="seleccionarModeloCampana('${p.id}', this)" id="modelo-item-${p.id}"
          style="display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;border-bottom:1px solid #f5f5f5;transition:background 0.1s;background:${activo ? '#fce4ec' : ''}">
       ${p.imagen_principal
-        ? `<img src="${p.imagen_principal}" style="width:34px;height:34px;object-fit:cover;border-radius:5px;flex-shrink:0">`
+        ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:34px;height:34px;object-fit:cover;border-radius:5px;flex-shrink:0">`
         : `<div style="width:34px;height:34px;background:#f0f0f0;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px">👟</div>`}
       <span style="font-size:0.83rem;font-weight:${activo ? '700' : '500'}">${p.nombre || p.sku_interno}</span>
       ${activo ? '<span style="margin-left:auto;font-size:0.7rem;background:#E91E8C;color:white;border-radius:20px;padding:1px 8px">✓</span>' : ''}
@@ -6735,7 +6737,7 @@ window._renderColoresNuevos = () => {
         <div style="width:24px;height:24px;border-radius:50%;background:${c.color_hex||'#ccc'};border:2px solid rgba(0,0,0,0.12);flex-shrink:0"></div>
         <span style="flex:1;font-size:0.84rem;font-weight:600">${c.color}</span>
         ${c.foto_url
-          ? `<img src="${c.foto_url}" style="width:48px;height:48px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
+          ? `<img src="${_zmT(c.foto_url, 160)}" style="width:48px;height:48px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
           : `<span style="font-size:0.7rem;color:#bbb;flex-shrink:0">sin foto</span>`}
       </div>`
     }).join('')
@@ -6829,7 +6831,7 @@ window.renderizarProductosInteractivo = (prods) => {
     return `<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;border:1px solid ${checked ? '#E91E8C' : '#f0f0f0'};background:${checked ? '#fff0f8' : 'white'};transition:all 0.1s" id="prod-lbl-${sku}">
       <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleProdInteractivo('${sku}', this)"
         style="accent-color:#E91E8C;width:14px;height:14px;flex-shrink:0">
-      ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;flex-shrink:0">` : '<div style="width:32px;height:32px;background:#f5f5f5;border-radius:4px;flex-shrink:0"></div>'}
+      ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;flex-shrink:0">` : '<div style="width:32px;height:32px;background:#f5f5f5;border-radius:4px;flex-shrink:0"></div>'}
       <div style="min-width:0;flex:1">
         <p style="font-size:0.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nombre || sku}</p>
         <p style="font-size:0.68rem;color:#aaa">${sku}${p.categoria ? ' · ' + p.categoria : ''}</p>
@@ -7739,7 +7741,7 @@ window.renderInventario = () => {
           <div style="background:#fafafa;border-radius:12px;padding:1rem;margin-bottom:10px;border:1px solid #eee">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-flow:row wrap">
               ${fotoColor
-                ? `<img src="${fotoColor}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
+                ? `<img src="${_zmT(fotoColor, 160)}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
                 : `<div style="width:52px;height:52px;background:${colorHex};border-radius:8px;border:1px solid #eee;flex-shrink:0;opacity:0.7"></div>`}
               <div style="display:flex;align-items:center;gap:8px">
                 <div style="width:14px;height:14px;border-radius:50%;background:${colorHex};border:2px solid #ddd;flex-shrink:0"></div>
@@ -7763,7 +7765,7 @@ window.renderInventario = () => {
         <div style="background:white;border-radius:12px;padding:1.25rem;margin-bottom:1rem;border:1px solid #eee">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem">
             ${imgPrincipal
-              ? `<img src="${imgPrincipal}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
+              ? `<img src="${_zmT(imgPrincipal, 160)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
               : `<div style="width:56px;height:56px;background:#f5f5f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0">👠</div>`}
             <div>
               <p style="font-weight:700;font-size:1rem;color:#1a1a1a;margin-bottom:2px">${prod.nombre}</p>
@@ -8155,7 +8157,7 @@ window._etiquetasBuscarProducto = (texto) => {
   }
   resultadosDiv.innerHTML = encontrados.map(p => `
     <div onclick="_etiquetasSeleccionarProducto('${p.id}')" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #f5f5f5;cursor:pointer" onmouseover="this.style.background='#f9f9f9'" onmouseout="this.style.background='white'">
-      ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:32px;height:32px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
+      ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:32px;height:32px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
       <div style="min-width:0">
         <p style="margin:0;font-size:0.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_etEsc(p.nombre)}</p>
         ${p.sku_interno ? `<p style="margin:0;font-size:0.72rem;color:#888">${_etEsc(p.sku_interno)}</p>` : ''}
@@ -8376,7 +8378,7 @@ function _etiquetaHTML(it, qrDataUrl) {
         </div>
         ${qrDataUrl ? `
         <div style="display:flex;flex-direction:column;justify-content:center">
-          <img src="${qrDataUrl}" style="width:0.62in;height:0.62in;flex-shrink:0">
+          <img src="${_zmT(qrDataUrl, 480)}" style="width:0.62in;height:0.62in;flex-shrink:0">
         </div>` : ''}
       </div>
     </div>
@@ -8856,7 +8858,7 @@ window.buscarVariante = (texto, prefijo) => {
       return `
         <div style="padding:11px 12px;border-bottom:1px solid #f0f0f0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px">
-            ${g.foto ? `<img src="${g.foto}" style="width:38px;height:38px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:38px;height:38px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
+            ${g.foto ? `<img src="${_zmT(g.foto, 160)}" style="width:38px;height:38px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:38px;height:38px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
             ${g.hex ? `<span style="width:13px;height:13px;border-radius:50%;background:${g.hex};border:1px solid #ddd;flex-shrink:0"></span>` : ''}
             <span style="font-size:0.86rem;font-weight:600;line-height:1.2">${g.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
@@ -9034,7 +9036,7 @@ window.buscarProductoRecibir = (texto) => {
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-            ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
+            ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
             ${hex ? `<span style="width:12px;height:12px;border-radius:50%;background:${hex};border:1px solid #ddd"></span>` : ''}
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
@@ -9110,7 +9112,7 @@ window.renderListaRecibir = () => {
     ? '<p style="color:#aaa;font-size:0.85rem;text-align:center;padding:2rem 1rem">Busca un modelo a la izquierda y toca la talla para agregarlo</p>'
     : barraAtajos + items.map((item, idx) => `
       <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0;flex-flow:row wrap">
-        ${item.imagen ? `<img src="${item.imagen}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
+        ${item.imagen ? `<img src="${_zmT(item.imagen, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
         <div style="flex:1;min-width:120px">
           <p style="font-size:0.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.nombre}</p>
           <p style="font-size:0.72rem;color:#888">${item.color} · T${item.talla}</p>
@@ -9383,7 +9385,7 @@ window.buscarProductoNC = (texto) => {
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-            ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
+            ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
             ${hex ? `<span style="width:12px;height:12px;border-radius:50%;background:${hex};border:1px solid #ddd"></span>` : ''}
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
@@ -9440,7 +9442,7 @@ window.renderListaNC = () => {
     ? '<p style="color:#aaa;font-size:0.85rem;text-align:center;padding:2rem 1rem">Busca un modelo a la izquierda y toca la talla para agregarlo</p>'
     : items.map((item, idx) => `
       <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0">
-        ${item.imagen ? `<img src="${item.imagen}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
+        ${item.imagen ? `<img src="${_zmT(item.imagen, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8;flex-shrink:0">` : ''}
         <div style="flex:1;min-width:0">
           <p style="font-size:0.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.nombre}</p>
           <p style="font-size:0.72rem;color:#888">${item.color} · T${item.talla}</p>
@@ -9552,7 +9554,7 @@ function renderVariante(i, datos) {
   const portadaFoto = fotos.find(f => f.isPortada) || fotos[0]
   const thumbSrc = portadaFoto ? (portadaFoto.type === 'url' ? portadaFoto.value : portadaFoto.previewUrl) : ''
   const thumbHTML = thumbSrc
-    ? `<img src="${thumbSrc}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #eee;flex-shrink:0">`
+    ? `<img src="${_zmT(thumbSrc, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #eee;flex-shrink:0">`
     : `<div style="width:36px;height:36px;background:#f0f0f0;border-radius:6px;border:2px dashed #ddd;display:flex;align-items:center;justify-content:center;font-size:1rem;color:#ccc;flex-shrink:0">📷</div>`
 
   return `
@@ -9718,7 +9720,7 @@ window.actualizarVistaPreviews = (idx) => {
     const portadaFoto = fotos.find(f => f.isPortada) || fotos[0]
     const thumbSrc = portadaFoto ? (portadaFoto.type === 'url' ? portadaFoto.value : portadaFoto.previewUrl) : ''
     headerThumb.innerHTML = thumbSrc 
-      ? `<img src="${thumbSrc}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #eee;flex-shrink:0">`
+      ? `<img src="${_zmT(thumbSrc, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #eee;flex-shrink:0">`
       : `<div style="width:36px;height:36px;background:#f0f0f0;border-radius:6px;border:2px dashed #ddd;display:flex;align-items:center;justify-content:center;font-size:1rem;color:#ccc;flex-shrink:0">📷</div>`
   }
 }
@@ -9772,7 +9774,7 @@ window.revisarFoto = (idx, fIdx) => {
     if (!f) { m.remove(); return }
     const tieneLimpia = !!f.limpiaFile
     const usando = f.value === f.limpiaFile ? 'limpia' : 'original'
-    const caja = (titulo, src, sel) => `<div style="flex:1;min-width:0;text-align:center"><div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;color:${sel ? '#047857' : '#475569'}">${titulo}${sel ? ' ✔ se subirá esta' : ''}</div><img src="${src}" style="width:100%;max-height:60vh;object-fit:contain;background:#fff;border-radius:10px;border:3px solid ${sel ? '#16a34a' : '#e5e7eb'}"></div>`
+    const caja = (titulo, src, sel) => `<div style="flex:1;min-width:0;text-align:center"><div style="font-size:0.78rem;font-weight:700;margin-bottom:6px;color:${sel ? '#047857' : '#475569'}">${titulo}${sel ? ' ✔ se subirá esta' : ''}</div><img src="${_zmT(src, 480)}" style="width:100%;max-height:60vh;object-fit:contain;background:#fff;border-radius:10px;border:3px solid ${sel ? '#16a34a' : '#e5e7eb'}"></div>`
     const btn = (txt, fn, estilo) => `<button type="button" onclick="${fn}" style="padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.85rem;font-weight:700;cursor:pointer;font-family:inherit;${estilo || 'background:#fff;color:#334155'}">${txt}</button>`
     m.innerHTML = `<div style="background:#fff;border-radius:16px;padding:16px;max-width:980px;width:100%;max-height:94vh;overflow:auto">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong>Revisar foto</strong><button type="button" onclick="document.getElementById('modal-revisar-foto').remove()" style="border:none;background:#f1f5f9;border-radius:50%;width:32px;height:32px;cursor:pointer">✕</button></div>
@@ -10054,7 +10056,7 @@ window.mostrarFormProducto = (datos) => {
       <div style="border-top:1px solid #eee;padding-top:1rem;margin-bottom:1rem">
         <p style="font-weight:600;margin-bottom:0.5rem;color:#333">Colores e imagenes</p>
         <p style="font-size:0.8rem;color:#888;margin-bottom:1rem">Selecciona de la paleta o personaliza el color. Sube las fotos de cada color por separado.</p>
-        ${d && d.foto_url ? `<img src="${d.foto_url}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid #ddd;margin-top:8px">` : ''}
+        ${d && d.foto_url ? `<img src="${_zmT(d.foto_url, 160)}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid #ddd;margin-top:8px">` : ''}
         ${window._coloresExistentes && window._coloresExistentes.length > 1 ? `
   <div style="background:#e8f5e9;border-radius:8px;padding:1rem;margin-bottom:1rem;border:1px solid #a5d6a7">
     <p style="font-size:0.8rem;font-weight:600;color:#2e7d32;margin-bottom:8px">🖼️ Color portada (aparece primero en la tienda)</p>
@@ -12888,7 +12890,7 @@ window.renderItemsPedido = () => {
 
   lista.innerHTML = window._pedidoItems.map((item, idx) => `
     <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#f9f9f9;border-radius:8px;margin-bottom:8px;border:1px solid #eee">
-      ${item.foto_url ? '<img src="' + item.foto_url + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0">' : '<div style="width:48px;height:48px;background:#eee;border-radius:6px;flex-shrink:0"></div>'}
+      ${item.foto_url ? '<img src="' + _zmT(item.foto_url, 160) + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0">' : '<div style="width:48px;height:48px;background:#eee;border-radius:6px;flex-shrink:0"></div>'}
       <div style="flex:1">
         <p style="font-weight:600;font-size:0.85rem;margin-bottom:4px">${item.nombre}</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -13083,7 +13085,7 @@ window.abrirPreviewPedido = async (id) => {
             const imagen = v.foto_url || pr.imagen_principal || null
             return `
               <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#f9f9f9;border-radius:8px;border:1px solid #eee;min-width:220px;flex:1">
-                ${imagen ? `<img src="${imagen}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:56px;height:56px;background:#eee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem">👟</div>`}
+                ${imagen ? `<img src="${_zmT(imagen, 160)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:56px;height:56px;background:#eee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem">👟</div>`}
                 <div>
                   <p style="font-weight:600;font-size:0.83rem;margin:0 0 2px">${nombre}${color ? ' · '+color : ''}${talla ? ' T'+talla : ''}</p>
                   <p style="font-size:0.78rem;color:#888;margin:0">${item.cantidad} pares × $${item.precio_unitario || 0}</p>
@@ -13254,7 +13256,7 @@ window.verPedido = async (id) => {
             }
             return `
               <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#f9f9f9;border-radius:8px;margin-bottom:8px;border:1px solid #eee">
-                ${imagen ? '<img src="' + imagen + '" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid #eee">' : '<div style="width:56px;height:56px;background:#f0f0f0;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem">👟</div>'}
+                ${imagen ? '<img src="' + _zmT(imagen, 160) + '" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid #eee">' : '<div style="width:56px;height:56px;background:#f0f0f0;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem">👟</div>'}
                 <div style="flex:1">
                   <p style="font-weight:600;font-size:0.85rem;margin:0 0 2px">${nombre}${color ? ' · ' + color : ''}${talla ? ' · T' + talla : ''}</p>
                   <p style="font-size:0.8rem;color:#888;margin:0">${item.cantidad} pares × $${item.precio_unitario || 0}</p>
@@ -13391,7 +13393,7 @@ window.activarEdicionPedido = async (pedidoId) => {
           }
           return `
             <div style="display:flex;align-items:center;gap:10px;padding:10px;background:white;border-radius:8px;margin-bottom:8px;border:1px solid #eee;flex-wrap:wrap">
-              ${imagen ? '<img src="' + imagen + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;border:1px solid #eee">' : '<div style="width:48px;height:48px;background:#f0f0f0;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.2rem">👟</div>'}
+              ${imagen ? '<img src="' + _zmT(imagen, 160) + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;border:1px solid #eee">' : '<div style="width:48px;height:48px;background:#f0f0f0;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.2rem">👟</div>'}
               <div style="flex:1;min-width:120px">
                 <p style="font-weight:600;font-size:0.85rem;margin:0">${nombre}${color ? ' · ' + color : ''}${talla ? ' T' + talla : ''}${esCorridaBadge}</p>
               </div>
@@ -13565,7 +13567,7 @@ window.buscarProductoPedidoEdicion = (texto) => {
     return `
       <div style="padding:11px 12px;border-bottom:1px solid #f0f0f0">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px">
-          ${g.foto ? `<img src="${g.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:36px;height:36px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
+          ${g.foto ? `<img src="${_zmT(g.foto, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:36px;height:36px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
           ${g.hex ? `<span style="width:13px;height:13px;border-radius:50%;background:${g.hex};border:1px solid #ddd;flex-shrink:0"></span>` : ''}
           <span style="font-size:0.86rem;font-weight:600;line-height:1.2">${g.nombre}</span>
           <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
@@ -13700,7 +13702,7 @@ window.buscarModeloPedidoEdicion = (texto) => {
     <div onclick="window.seleccionarModeloEdicion('${g.prod.id}','${g.color.replace(/'/g,"\\'")}')"
          style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0"
          onmouseenter="this.style.background='#f9f9f9'" onmouseleave="this.style.background=''">
-      ${g.prod.imagen_principal ? `<img src="${g.prod.imagen_principal}" style="width:36px;height:36px;object-fit:cover;border-radius:6px">` : '<div style="width:36px;height:36px;background:#eee;border-radius:6px"></div>'}
+      ${g.prod.imagen_principal ? `<img src="${_zmT(g.prod.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px">` : '<div style="width:36px;height:36px;background:#eee;border-radius:6px"></div>'}
       <div>
         <p style="font-size:0.85rem;font-weight:600;margin:0">${g.prod.nombre} · ${g.color}</p>
         <p style="font-size:0.72rem;color:#888;margin:0">${g.variantes.length} tallas disponibles</p>
@@ -14366,7 +14368,7 @@ window.renderDrawerPOS = () => {
         return `
         <div style="padding:12px 0;border-bottom:1px solid #f5f5f5;background:#fff5f5">
           <div style="display:flex;gap:10px;align-items:center">
-            ${item.imagen ? `<img src="${item.imagen}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;opacity:0.85">` : `<div style="width:44px;height:44px;background:#fee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">↩️</div>`}
+            ${item.imagen ? `<img src="${_zmT(item.imagen, 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;opacity:0.85">` : `<div style="width:44px;height:44px;background:#fee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">↩️</div>`}
             <div style="flex:1">
               <p style="font-size:0.85rem;font-weight:600">${item.nombre} <span style="font-size:0.68rem;font-weight:700;background:#ffebee;color:#c62828;padding:1px 7px;border-radius:100px;margin-left:4px">↩ Cambio</span></p>
               <p style="font-size:0.75rem;color:#888">${item.color} · T${item.talla} · ${item.tier_label || ''}</p>
@@ -14619,7 +14621,7 @@ window.renderProductosPOS = (productos) => {
            onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='none'">
         <div style="position:relative">
           ${p.imagen_principal
-            ? `<img src="${p.imagen_principal}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:contain;background:#f5f5f5">`
+            ? `<img src="${_zmT(p.imagen_principal, 480)}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:contain;background:#f5f5f5">`
             : `<div style="width:100%;height:160px;background:linear-gradient(135deg,#f5f5f5,#eee);display:flex;align-items:center;justify-content:center;font-size:2rem">­👠</div>`}
           ${totalStock === 0 ? '<div style="position:absolute;top:8px;right:8px;background:#c62828;color:white;font-size:0.65rem;padding:2px 6px;border-radius:100px">Agotado</div>' : ''}
           ${p.es_oferta ? '<div style="position:absolute;top:8px;left:8px;background:#E91E8C;color:white;font-size:0.65rem;padding:2px 6px;border-radius:100px">Oferta</div>' : ''}
@@ -14978,7 +14980,7 @@ if (modalAnterior) modalAnterior.remove()
                 return sum + (inv ? inv.cantidad : 0)
               }, 0)
             const swatch = fotoColor
-              ? `<img src="${fotoColor}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid #ddd">`
+              ? `<img src="${_zmT(fotoColor, 160)}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid #ddd">`
               : `<div style="width:46px;height:46px;border-radius:8px;background:${v ? v.color_hex : '#888'};border:1px solid #ddd"></div>`
             return `
               <div onclick="posSeleccionarColor('${productoId}', '${color}')"
@@ -16029,7 +16031,7 @@ window.renderCarritoPOS = () => {
       ${itemsNormales.map((item) => item.es_cambio ? `
   <div style="padding:10px;border-bottom:1px solid #f5f5f5;background:#fff5f5">
     <div style="display:flex;gap:10px;align-items:center">
-      ${item.imagen ? `<img src="${item.imagen}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;opacity:0.85">` : `<div style="width:44px;height:44px;background:#fee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">↩️</div>`}
+      ${item.imagen ? `<img src="${_zmT(item.imagen, 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;opacity:0.85">` : `<div style="width:44px;height:44px;background:#fee;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">↩️</div>`}
       <div style="flex:1">
         <p style="font-size:0.85rem;font-weight:600">${item.nombre} <span style="font-size:0.68rem;font-weight:700;background:#ffebee;color:#c62828;padding:1px 7px;border-radius:100px;margin-left:4px">↩ Cambio</span></p>
         <p style="font-size:0.75rem;color:#888">${item.color} · T${item.talla} · ${item.tier_label || ''}</p>
@@ -16041,7 +16043,7 @@ window.renderCarritoPOS = () => {
 ` : `
   <div style="padding:10px;border-bottom:1px solid #f5f5f5">
     <div style="display:flex;gap:10px;margin-bottom:8px">
-      ${item.imagen ? `<img src="${item.imagen}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:52px;height:52px;background:#f5f5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.5rem">👠</div>`}
+      ${item.imagen ? `<img src="${_zmT(item.imagen, 160)}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:52px;height:52px;background:#f5f5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.5rem">👠</div>`}
       <div style="flex:1">
         <p style="font-size:0.9rem;font-weight:600">${item.nombre}</p>
         <p style="font-size:0.78rem;color:#888">${item.color} · T${item.talla}</p>
@@ -16073,7 +16075,7 @@ window.renderCarritoPOS = () => {
   ${Object.entries(corridasAgrupadas).map(([key, corrida]) => `
   <div style="padding:10px;border-bottom:1px solid #f5f5f5;background:#fdf4ff" data-corrida-key="${key}">
     <div style="display:flex;gap:10px;align-items:start;margin-bottom:6px">
-      ${corrida.imagen ? `<img src="${corrida.imagen}" style="width:48px;height:48px;object-fit:contain;background:#f5f5f5;border-radius:8px;flex-shrink:0">` : `<div style="width:48px;height:48px;background:#f3e5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">👠</div>`}
+      ${corrida.imagen ? `<img src="${_zmT(corrida.imagen, 160)}" style="width:48px;height:48px;object-fit:contain;background:#f5f5f5;border-radius:8px;flex-shrink:0">` : `<div style="width:48px;height:48px;background:#f3e5f5;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.3rem">👠</div>`}
       <div style="flex:1">
         <div style="display:flex;justify-content:space-between;align-items:start">
           <div>
@@ -16248,7 +16250,7 @@ window.buscarCambioPOS = (texto) => {
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-            ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
+            ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
             ${hex ? `<span style="width:12px;height:12px;border-radius:50%;background:${hex};border:1px solid #ddd"></span>` : ''}
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
@@ -18624,7 +18626,7 @@ window.renderItemsLinkPago = () => {
   }
   lista.innerHTML = items.map((item, idx) => `
     <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#f9f9f9;border-radius:8px;margin-bottom:8px;border:1px solid #eee">
-      ${item.foto_url ? '<img src="' + item.foto_url + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0">' : '<div style="width:48px;height:48px;background:#eee;border-radius:6px;flex-shrink:0"></div>'}
+      ${item.foto_url ? '<img src="' + _zmT(item.foto_url, 160) + '" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0">' : '<div style="width:48px;height:48px;background:#eee;border-radius:6px;flex-shrink:0"></div>'}
       <div style="flex:1">
         <p style="font-weight:600;font-size:0.85rem;margin-bottom:4px">${item.nombre}</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -18853,7 +18855,7 @@ window._renderColoresLista = async (productoId) => {
   cont.innerHTML = colores.length ? colores.map(c => {
     const activo = c.activas > 0
     return `<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #eee;border-radius:10px;margin-bottom:8px;${activo ? '' : 'opacity:0.6;background:#fafafa'}">
-      ${c.foto ? `<img src="${c.foto}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<span style="width:44px;height:44px;border-radius:8px;background:${c.hex};flex-shrink:0;display:inline-block;border:1px solid #ddd"></span>`}
+      ${c.foto ? `<img src="${_zmT(c.foto, 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<span style="width:44px;height:44px;border-radius:8px;background:${c.hex};flex-shrink:0;display:inline-block;border:1px solid #ddd"></span>`}
       <div style="flex:1;min-width:0">
         <p style="font-weight:600;margin:0">${c.color}</p>
         <p style="font-size:0.75rem;margin:0;color:${activo ? '#16a34a' : '#c62828'}">${activo ? '✓ Visible en el sitio' : '✕ Oculto'} · ${c.total} tallas</p>
@@ -20116,7 +20118,7 @@ window.renderMensaje = (m, esManual, nombreContacto) => {
     const url = partes[0].trim()
     const caption = partes.slice(1).join('\n').trim()
     if (url.match(/^https?:\/\/.+\.(jpg|jpeg|png|webp|gif)/i)) {
-      return '<img src="' + url + '" style="max-width:200px;border-radius:8px;display:block">' +
+      return '<img src="' + _zmT(url, 480) + '" style="max-width:200px;border-radius:8px;display:block">' +
         (caption ? '<p style="font-size:0.82rem;color:#333;white-space:pre-wrap;margin-top:6px">' + caption + '</p>' : '')
     }
   }
@@ -20363,7 +20365,7 @@ window._renderBurbujas = (chat) => {
         const quien = (orig.tipo === 'texto' || orig.tipo === 'imagen' || orig.tipo === 'audio' || orig.tipo === 'unsupported') ? esc(chat.nombre || chat.telefono) : esc((om.match(/^\[(.+?)\]:/) || [])[1] || 'Tú')
         const textoCita = esc(om.replace(/^\[.+?\]:\s*/, '').replace(/\[Imagen\]\s*https?:\/\/\S+\s*/, '').split('\n|')[0]).slice(0, 140)
         const urlImg = imgM && urlOk(imgM[1])
-        cuerpoCita = `<b style="display:block;color:#0891b2;font-size:0.74rem">${quien}</b>${urlImg ? `<span style="display:flex;gap:6px;align-items:center"><img src="${urlImg}" style="width:38px;height:38px;object-fit:cover;border-radius:4px">${textoCita || '📷 Foto'}</span>` : (textoCita || '…')}`
+        cuerpoCita = `<b style="display:block;color:#0891b2;font-size:0.74rem">${quien}</b>${urlImg ? `<span style="display:flex;gap:6px;align-items:center"><img src="${_zmT(urlImg, 160)}" style="width:38px;height:38px;object-fit:cover;border-radius:4px">${textoCita || '📷 Foto'}</span>` : (textoCita || '…')}`
       }
       citaHTML = `<div style="border-left:3px solid #0891b2;background:rgba(0,0,0,0.06);border-radius:6px;padding:4px 8px;margin-bottom:5px;font-size:0.78rem;color:#344054;overflow:hidden;max-height:70px">${cuerpoCita}</div>`
     }
@@ -20378,7 +20380,7 @@ window._renderBurbujas = (chat) => {
       const _pie = _sinEtq.split('\n').slice(1).join('\n').trim()
       const _pieHTML = _pie ? `<p style="margin:6px 0 0;font-size:0.84rem;white-space:pre-wrap;word-break:break-word;max-width:260px">${window._linkifyWA(esc(_pie))}</p>` : ''
       msgBody = imgUrl && imgUrlRaw.match(/^https?:\/\/.+\.(jpg|jpeg|png|webp|gif)/i)
-        ? `<a href="${imgUrl}" target="_blank" rel="noopener"><img src="${imgUrl}" style="max-width:200px;border-radius:8px;display:block;cursor:pointer"></a>${_pieHTML}`
+        ? `<a href="${imgUrl}" target="_blank" rel="noopener"><img src="${_zmT(imgUrl, 480)}" style="max-width:200px;border-radius:8px;display:block;cursor:pointer"></a>${_pieHTML}`
         : `<p style="word-break:break-word">${window._linkifyWA(textoLimpio)}</p>`
     } else if (m.tipo === 'documento_saliente') {
       const _docRaw = textoLimpio.replace('[Documento] ', '')
@@ -20443,7 +20445,7 @@ window._renderBurbujas = (chat) => {
       const imgsRef = imgsRaw.split('\n')[0].split(',').map(u => urlOk(u.trim())).filter(Boolean)
       msgBody = `<div style="border-left:3px solid #E91E8C;background:rgba(0,0,0,0.05);border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:0.74rem;color:#475569;max-width:260px">
           <b>↩ Responde sobre:</b> ${esc(refTxt)}
-          ${imgsRef.length ? `<div style="display:flex;gap:5px;overflow-x:auto;margin-top:5px;padding-bottom:2px">${imgsRef.map(u => `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="foto" style="width:${imgsRef.length === 1 ? 90 : 54}px;height:${imgsRef.length === 1 ? 112 : 68}px;object-fit:cover;border-radius:6px;flex-shrink:0"></a>`).join('')}</div>` : ''}
+          ${imgsRef.length ? `<div style="display:flex;gap:5px;overflow-x:auto;margin-top:5px;padding-bottom:2px">${imgsRef.map(u => `<a href="${u}" target="_blank" rel="noopener"><img src="${_zmT(u, 480)}" alt="foto" style="width:${imgsRef.length === 1 ? 90 : 54}px;height:${imgsRef.length === 1 ? 112 : 68}px;object-fit:cover;border-radius:6px;flex-shrink:0"></a>`).join('')}</div>` : ''}
         </div>
         <p style="margin:0;word-break:break-word">${window._linkifyWA(esc(textoCl && textoCl !== '.' ? textoCl : '👆 (eligió esta foto)'))}</p>`
     } else if (m.tipo === 'unsupported') {
@@ -20451,7 +20453,7 @@ window._renderBurbujas = (chat) => {
     } else if (m.tipo === 'sticker') {
       const stUrl = urlOk(((m.mensaje || '').match(/https?:\/\/\S+/) || [''])[0])
       msgBody = stUrl
-        ? `<img src="${stUrl}" alt="sticker" style="width:100px;height:100px;object-fit:contain;display:block"><button type="button" onclick="waStickerGuardar('${_ja(stUrl)}',this)" style="margin-top:4px;border:none;background:none;color:#b45309;font-size:0.72rem;cursor:pointer;padding:0">⭐ Guardar sticker</button>`
+        ? `<img src="${_zmT(stUrl, 480)}" alt="sticker" style="width:100px;height:100px;object-fit:contain;display:block"><button type="button" onclick="waStickerGuardar('${_ja(stUrl)}',this)" style="margin-top:4px;border:none;background:none;color:#b45309;font-size:0.72rem;cursor:pointer;padding:0">⭐ Guardar sticker</button>`
         : `<p style="color:#64748b;font-size:0.8rem">🏷️ Sticker (no se pudo descargar)</p>`
     } else if (m.tipo === 'template_saliente' || m.tipo === 'plantilla_saliente' || m.tipo === 'audio_saliente') {
       msgBody = `<p style="margin:0;font-size:0.85rem;word-break:break-word">${window._linkifyWA(textoLimpio.replace('[Template] ',''))}</p>
@@ -20482,7 +20484,7 @@ window._renderBurbujas = (chat) => {
       if (imgSrc) {
         msgBody = `<div>
           <a href="${imgSrc}" target="_blank" rel="noopener">
-            <img src="${imgSrc}" alt="Imagen del cliente" style="max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:pointer">
+            <img src="${_zmT(imgSrc, 480)}" alt="Imagen del cliente" style="max-width:220px;max-height:220px;border-radius:8px;display:block;cursor:pointer">
           </a>
           ${caption ? `<p style="margin:4px 0 0;font-size:0.82rem;color:#475569">${caption}</p>` : ''}
         </div>`
@@ -20552,7 +20554,7 @@ window._renderBurbujas = (chat) => {
         ${f.w ? replyBtn.replace(/iniciarReply\('([^']*)','[^']*'\)/, (_, t) => `iniciarReply('${t}','${f.w}')`) : ''}
         <div class="wa-msg-row-inner">
           ${i === 0 ? `<span class="wa-msg-sender">${senderName}</span>` : ''}
-          <div class="wa-bubble saliente"><a href="${f.u}" target="_blank" rel="noopener"><img src="${f.u}" alt="producto" style="width:220px;max-width:100%;border-radius:8px;display:block"></a>${f.c ? `<p style="margin:6px 0 0;font-size:0.85rem;white-space:pre-wrap;word-break:break-word">${f.c}</p>` : ''}<div class="wa-bubble-time">${ts}${i === carruselFotos.length - 1 ? readReceipt : ''}</div></div>
+          <div class="wa-bubble saliente"><a href="${f.u}" target="_blank" rel="noopener"><img src="${_zmT(f.u, 480)}" alt="producto" style="width:220px;max-width:100%;border-radius:8px;display:block"></a>${f.c ? `<p style="margin:6px 0 0;font-size:0.85rem;white-space:pre-wrap;word-break:break-word">${f.c}</p>` : ''}<div class="wa-bubble-time">${ts}${i === carruselFotos.length - 1 ? readReceipt : ''}</div></div>
         </div>
       </div>`).join('') : (m.mensaje || m.media_url) ? `
       <div class="wa-msg-row ${esSaliente ? 'saliente' : 'entrante'}" data-idx="${idx}">
@@ -20571,7 +20573,7 @@ window._renderBurbujas = (chat) => {
           <span class="wa-msg-sender" style="color:#7c3aed">Bot · Maya</span>
           <div class="wa-bubble bot">
             <p style="word-break:break-word">${window._linkifyWA(esc(m.respuesta.replace(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|webp))/gi, '')))}</p>
-            ${(m.respuesta.match(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|webp))/gi)||[]).map(u => urlOk(u)).filter(Boolean).map(u => `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" style="max-width:200px;border-radius:8px;margin-top:4px;display:block"></a>`).join('')}
+            ${(m.respuesta.match(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|webp))/gi)||[]).map(u => urlOk(u)).filter(Boolean).map(u => `<a href="${u}" target="_blank" rel="noopener"><img src="${_zmT(u, 480)}" style="max-width:200px;border-radius:8px;margin-top:4px;display:block"></a>`).join('')}
             <div class="wa-bubble-time">${ts}</div>
           </div>
         </div>
@@ -21591,7 +21593,7 @@ window.waStickersCargar = async (tel) => {
   try {
     const r = await fetch(API + '/chatbot/stickers'); const lista = await r.json()
     if (!Array.isArray(lista) || !lista.length) { g.innerHTML = '<p style="grid-column:1/-1;color:#94a3b8;font-size:0.8rem">Aún no tienes stickers. Sube uno o guarda uno que te manden.</p>'; return }
-    g.innerHTML = lista.map(s => { const u = window._urlWA(s.url); return u ? `<div style="position:relative;background:#f3f4f6;border-radius:10px;padding:4px;cursor:pointer" onclick="waStickerEnviar('${_ja(tel)}','${_ja(u)}')"><img src="${u}" style="width:100%;aspect-ratio:1;object-fit:contain;display:block"><button type="button" title="Quitar de mis stickers" onclick="event.stopPropagation();waStickerBorrar('${_ja(s.id)}','${_ja(tel)}')" style="position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:none;background:#475569;color:#fff;font-size:0.7rem;cursor:pointer;line-height:1">✕</button></div>` : '' }).join('')
+    g.innerHTML = lista.map(s => { const u = window._urlWA(s.url); return u ? `<div style="position:relative;background:#f3f4f6;border-radius:10px;padding:4px;cursor:pointer" onclick="waStickerEnviar('${_ja(tel)}','${_ja(u)}')"><img src="${_zmT(u, 480)}" style="width:100%;aspect-ratio:1;object-fit:contain;display:block"><button type="button" title="Quitar de mis stickers" onclick="event.stopPropagation();waStickerBorrar('${_ja(s.id)}','${_ja(tel)}')" style="position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:none;background:#475569;color:#fff;font-size:0.7rem;cursor:pointer;line-height:1">✕</button></div>` : '' }).join('')
   } catch (e) { g.innerHTML = '<p style="grid-column:1/-1;color:#b91c1c;font-size:0.8rem">No se pudieron cargar los stickers.</p>' }
 }
 window.waStickerEnviar = async (tel, url) => {
@@ -22043,7 +22045,7 @@ window._mcrFiltrar = () => {
               ${window._mcrSel.has(v.img) ? 'checked' : ''}
               onchange="window._mcrCambio(this)"
               style="width:14px;height:14px;flex-shrink:0">
-            <img src="${v.img}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0;background:#f1f5f9">
+            <img src="${_zmT(v.img, 160)}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0;background:#f1f5f9">
             <span>${v.color}</span>
           </label>`).join('')}
       </div>
@@ -22176,7 +22178,7 @@ window.mostrarCatalogoWA = (telefono) => {
   <div onclick="enviarProductoWA('${_ja(telefono)}', '${(p.imagen_principal||"").replace(/'/g,"")}', window._buildCaption('${p.id}'))"
        style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #eee;border-radius:8px;margin-bottom:8px;cursor:pointer;transition:background 0.15s"
        onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='white'">
-    ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:52px;height:52px;object-fit:contain;border-radius:6px;background:#f5f5f5;flex-shrink:0">` : '<div style="width:52px;height:52px;background:#f5f5f5;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>'}
+    ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:52px;height:52px;object-fit:contain;border-radius:6px;background:#f5f5f5;flex-shrink:0">` : '<div style="width:52px;height:52px;background:#f5f5f5;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>'}
     <div style="flex:1">
       <p style="font-weight:600;font-size:0.88rem">${p.nombre}</p>
       <p style="font-size:0.75rem;color:#888">$${p.precio_menudeo} menudeo · $${p.precio_mayoreo3 || (p.precio_menudeo-30)} mayoreo</p>
@@ -22895,7 +22897,7 @@ window.renderizarEnvioProdGrid = (prods) => {
     const checked = sel.has(sku)
     return `<label style="display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;border:1px solid ${checked ? '#E91E8C' : '#f0f0f0'};background:${checked ? '#fff0f8' : 'white'}" id="envio-prod-lbl-${sku}">
       <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleEnvioProd('${sku}',this)" style="accent-color:#E91E8C;width:14px;height:14px;flex-shrink:0">
-      ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;flex-shrink:0">` : '<div style="width:28px;height:28px;background:#f5f5f5;border-radius:4px;flex-shrink:0"></div>'}
+      ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;flex-shrink:0">` : '<div style="width:28px;height:28px;background:#f5f5f5;border-radius:4px;flex-shrink:0"></div>'}
       <div style="min-width:0;flex:1">
         <p style="font-size:0.75rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0">${p.nombre || sku}</p>
         <p style="font-size:0.65rem;color:#aaa;margin:0">${sku}</p>
@@ -23009,7 +23011,7 @@ window.filtrarModelosFotos = (q) => {
          style="display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;border-bottom:1px solid #f5f5f5;transition:background 0.1s"
          onmouseover="this.style.background='#fff3e0'" onmouseout="this.style.background=''">
       ${p.imagen_principal
-        ? `<img src="${p.imagen_principal}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`
+        ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`
         : `<div style="width:32px;height:32px;background:#f0f0f0;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👟</div>`}
       <span style="font-size:0.83rem;font-weight:500">${p.nombre || p.sku_interno}</span>
     </div>`).join('')
@@ -23050,7 +23052,7 @@ window.seleccionarModeloFotos = async (productoId, nombre) => {
         <div style="width:22px;height:22px;border-radius:50%;background:${c.color_hex||'#ccc'};border:2px solid rgba(0,0,0,0.12);flex-shrink:0"></div>
         <span style="flex:1;font-size:0.83rem;font-weight:600">${c.color}</span>
         ${c.foto_url
-          ? `<img src="${c.foto_url}" style="width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
+          ? `<img src="${_zmT(c.foto_url, 160)}" style="width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
           : `<span style="font-size:0.7rem;color:#bbb">sin foto</span>`}
         <span style="font-size:1.1rem">${yaSelec ? '✅' : '⬜'}</span>
       </div>`
@@ -23086,7 +23088,7 @@ function _renderFotosSeleccionadas() {
   wrap.style.display = 'block'
   grid.innerHTML = window._fotosSeleccionadas.map((f, i) => `
     <div style="position:relative;width:64px">
-      <img src="${f.url}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:2px solid #25D366">
+      <img src="${_zmT(f.url, 160)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:2px solid #25D366">
       <button onclick="quitarFotoSeleccionada(${i})"
         style="position:absolute;top:-6px;right:-6px;background:#e53e3e;color:white;border:none;border-radius:50%;width:18px;height:18px;font-size:0.65rem;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
       <p style="font-size:0.6rem;color:#666;margin:2px 0 0;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:64px">${f.color}</p>
@@ -23187,7 +23189,7 @@ window.filtrarModelosEnvio = (q) => {
          style="display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;border-bottom:1px solid #f5f5f5;transition:background 0.1s"
          onmouseover="this.style.background='#fff0f8'" onmouseout="this.style.background=''">
       ${p.imagen_principal
-        ? `<img src="${p.imagen_principal}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`
+        ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`
         : `<div style="width:32px;height:32px;background:#f0f0f0;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👟</div>`}
       <span style="font-size:0.83rem;font-weight:500">${p.nombre || p.sku_interno}</span>
     </div>`).join('')
@@ -23231,7 +23233,7 @@ window.seleccionarModeloEnvio = async (productoId, nombre) => {
         <div style="width:22px;height:22px;border-radius:50%;background:${c.color_hex||'#ccc'};border:2px solid rgba(0,0,0,0.12);flex-shrink:0"></div>
         <span style="flex:1;font-size:0.83rem;font-weight:600">${c.color}</span>
         ${c.foto_url
-          ? `<img src="${c.foto_url}" style="width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
+          ? `<img src="${_zmT(c.foto_url, 160)}" style="width:52px;height:52px;object-fit:cover;border-radius:7px;border:1px solid #eee;flex-shrink:0">`
           : `<span style="font-size:0.7rem;color:#bbb">sin foto</span>`}
       </div>`).join('')
   } catch(e) {
@@ -24940,7 +24942,7 @@ function _visor360RenderPreview(urls) {
   if (!wrap) return
   wrap.innerHTML = urls.map((u, i) => {
     const thumb = zmEsp(u, 160) || u.replace('/image/upload/', '/image/upload/w_80,h_80,c_fill,f_auto,q_auto/')
-    return `<div style="position:relative"><img src="${thumb}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><span style="position:absolute;bottom:1px;right:1px;background:rgba(0,0,0,0.6);color:#fff;font-size:0.55rem;padding:0 3px;border-radius:3px">${i+1}</span></div>`
+    return `<div style="position:relative"><img src="${_zmT(thumb, 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><span style="position:absolute;bottom:1px;right:1px;background:rgba(0,0,0,0.6);color:#fff;font-size:0.55rem;padding:0 3px;border-radius:3px">${i+1}</span></div>`
   }).join('')
 }
 
@@ -24995,7 +24997,7 @@ async function cargarCatalogos() {
           ${catalogos.map(c => `
             <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06)">
               ${c.portada_url
-                ? `<img src="${c.portada_url}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">`
+                ? `<img src="${_zmT(c.portada_url, 480)}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">`
                 : `<div style="width:100%;aspect-ratio:3/4;background:#f3f4f6;display:flex;align-items:center;justify-content:center;font-size:3rem">📖</div>`}
               <div style="padding:14px">
                 ${c.temporada ? `<p style="font-size:0.68rem;letter-spacing:2px;color:#E91E8C;text-transform:uppercase;margin-bottom:4px">${c.temporada}</p>` : ''}
@@ -25063,7 +25065,7 @@ window.mostrarFormCatalogo = function(id = null) {
           document.getElementById('cat-portada-url').value = c.portada_url
           document.getElementById('cat-portada-nombre').textContent = 'Portada actual'
           document.getElementById('cat-portada-preview').innerHTML =
-            `<img src="${c.portada_url}" style="height:80px;border-radius:6px;object-fit:cover">`
+            `<img src="${_zmT(c.portada_url, 160)}" style="height:80px;border-radius:6px;object-fit:cover">`
         }
       })
   }
@@ -25076,7 +25078,7 @@ window.previewPortadaCat = function(input) {
   const reader = new FileReader()
   reader.onload = e => {
     document.getElementById('cat-portada-preview').innerHTML =
-      `<img src="${e.target.result}" style="height:80px;border-radius:6px;object-fit:cover">`
+      `<img src="${_zmT(e.target.result, 160)}" style="height:80px;border-radius:6px;object-fit:cover">`
   }
   reader.readAsDataURL(file)
 }
@@ -25215,7 +25217,7 @@ function renderGestionPaginas() {
         <div id="paginas-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px">
           ${portada_url ? `
             <div style="background:white;border:2px solid #E91E8C;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05)">
-              <img src="${portada_url}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
+              <img src="${_zmT(portada_url, 480)}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
               <div style="padding:6px 8px;background:#fff8f5">
                 <div style="font-size:0.7rem;font-weight:700;color:#E91E8C;margin-bottom:2px">🖼 Portada</div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
@@ -25226,7 +25228,7 @@ function renderGestionPaginas() {
             </div>` : ''}
           ${paginas.map((p, i) => `
             <div style="background:white;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05)">
-              <img src="${p.imagen_url}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
+              <img src="${_zmT(p.imagen_url, 480)}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
               <div style="padding:6px 8px">
                 <div style="font-size:0.7rem;font-weight:600;color:#374151;margin-bottom:4px">Pág ${p.pagina_numero}</div>
                 <div style="display:flex;gap:3px;flex-wrap:wrap">
@@ -25388,7 +25390,7 @@ async function _cargarSelectorTienda(catalogoId) {
         ${unicas.map((f, i) => `
           <div id="foto-item-${i}" onclick="_toggleFoto(${i})"
                style="cursor:pointer;border-radius:8px;overflow:hidden;border:2px solid transparent;transition:border-color 0.15s;position:relative">
-            <img src="${f.url}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
+            <img src="${_zmT(f.url, 480)}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
             <div style="padding:4px 6px;background:white">
               <p style="font-size:0.62rem;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.nombre}</p>
               ${f.color ? `<p style="font-size:0.6rem;color:#888">${f.color}</p>` : ''}
@@ -25511,7 +25513,7 @@ async function _cargarGenerador(catalogoId) {
           return `
           <div id="gen-item-${i}" onclick="_toggleGenProd(${i})"
                style="cursor:pointer;border-radius:8px;overflow:hidden;border:2px solid transparent;transition:border-color 0.15s;background:white;box-shadow:0 1px 3px rgba(0,0,0,0.05)">
-            <img src="${p.imagen_principal}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
+            <img src="${_zmT(p.imagen_principal, 480)}" style="width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f3f4f6">
             <div style="padding:5px 7px 7px">
               <p style="font-size:0.62rem;font-weight:600;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.nombre}</p>
               <p style="font-size:0.6rem;color:#E91E8C;font-weight:600">$${precio || '—'}</p>
@@ -26364,7 +26366,7 @@ async function cargarBuenFin() {
   window._bfPintar = (lista) => {
     document.getElementById('bf-lista').innerHTML = lista.map(m => `<label style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #f3f3f3;cursor:pointer">
       <input type="checkbox" ${window._bf.sel.has(m.id) ? 'checked' : ''} onchange="window._bfToggle('${m.id}', this.checked)">
-      ${m.foto ? `<img src="${_e(m.foto)}" loading="lazy" style="width:42px;height:42px;object-fit:cover;border-radius:6px">` : '<div style="width:42px;height:42px;background:#f3f3f3;border-radius:6px"></div>'}
+      ${m.foto ? `<img src="${_zmT(_e(m.foto), 160)}" loading="lazy" style="width:42px;height:42px;object-fit:cover;border-radius:6px">` : '<div style="width:42px;height:42px;background:#f3f3f3;border-radius:6px"></div>'}
       <div style="flex:1;min-width:0"><div style="font-size:0.85rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_e(m.nombre || '')}</div>
       <div style="font-size:0.72rem;color:#999">${_e(m.sku || '')} · ${_e(m.categoria || '')}</div></div>
       <div style="font-size:0.78rem;text-align:right;color:#555">Web hoy $${web(m)} · Buen Fin general $${web(m) - 60}<br><b style="color:#b5687a">Modelo elegido $${especial(m)}</b>${m.corrida ? `<br><span style="color:#888">Portal $${m.corrida}</span>` : ''}</div></label>`).join('') || '<p style="padding:16px;color:#aaa">Sin resultados.</p>'
@@ -26405,7 +26407,7 @@ async function cargarBuenFin() {
     const foto = (u) => /res\.cloudinary\.com/.test(u) && u.includes('/upload/') ? u.replace('/upload/', '/upload/w_420,h_560,c_fill,q_auto,f_auto/') : u
     const tarjetas = lista.map(m => {
       const base = parseFloat(m.menudeo) || 0, corr = parseFloat(m.corrida) || Math.max(0, base - 100)
-      return `<div class="t"><img src="${_e(foto(m.foto))}" alt=""><div class="n">${_e((m.nombre || '').slice(0, 70))}</div><div class="s">${_e(m.sku || '')}</div>${conPrecio ? `<div class="p">$${Math.round(corr).toLocaleString('es-MX')} <span>por par</span></div>` : '<div style="height:5px"></div>'}</div>`
+      return `<div class="t"><img src="${_zmT(_e(foto(m.foto)), 480)}" alt=""><div class="n">${_e((m.nombre || '').slice(0, 70))}</div><div class="s">${_e(m.sku || '')}</div>${conPrecio ? `<div class="p">$${Math.round(corr).toLocaleString('es-MX')} <span>por par</span></div>` : '<div style="height:5px"></div>'}</div>`
     }).join('')
     const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${_e(titulo)} — Zapatillas May</title><style>
       @page { size: A4; margin: 10mm }
@@ -26621,8 +26623,8 @@ window._tkVerProducto = async (id) => {
   try {
     const d = await _tkGet('/producto/' + id)
     const erp = d.erp
-    const fotosTk = (d.fotos || []).filter(Boolean).map(u => `<img src="${_e(u)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #eee">`).join('')
-    const fotosErp = erp ? Object.entries(erp.fotos_por_color).map(([col, us]) => `<div style="margin-bottom:6px"><span style="font-size:0.72rem;color:#888">${_e(col)} (${us.length})</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:3px">${us.slice(0, 8).map(u => `<img src="${_e(u)}" style="width:52px;height:52px;object-fit:cover;border-radius:6px">`).join('')}</div></div>`).join('') : ''
+    const fotosTk = (d.fotos || []).filter(Boolean).map(u => `<img src="${_zmT(_e(u), 160)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #eee">`).join('')
+    const fotosErp = erp ? Object.entries(erp.fotos_por_color).map(([col, us]) => `<div style="margin-bottom:6px"><span style="font-size:0.72rem;color:#888">${_e(col)} (${us.length})</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:3px">${us.slice(0, 8).map(u => `<img src="${_zmT(_e(u), 160)}" style="width:52px;height:52px;object-fit:cover;border-radius:6px">`).join('')}</div></div>`).join('') : ''
     c.innerHTML = `
       <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:10px"><div><h3 style="margin:0 0 4px;font-size:1.05rem">${_e(d.titulo)}</h3>${_tkEst(_TK_ESTADO_PROD, d.estado)} <span style="font-size:0.74rem;color:#aaa;font-family:monospace">ID ${_e(d.id)}</span></div>
         <button onclick="document.getElementById('tk-modal').remove()" style="border:none;background:#f1f5f9;border-radius:50%;width:32px;height:32px;cursor:pointer;flex:none">✕</button></div>
@@ -26710,7 +26712,7 @@ async function _tkTabFotos(refrescar = false) {
   setTimeout(() => { if (document.getElementById('tk-job-res')) window._tkFotosProgreso() }, 300)
   const filas = window._tkFotosLista.map(p => `<tr>
     ${_tkTd(`<input type="checkbox" checked data-tkf="${p.id}" onchange="window._tkFotosToggle('${p.id}', this.checked)">`)}
-    ${_tkTd(p.portada_tiktok ? `<img src="${_e(p.portada_tiktok)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px">` : '')}
+    ${_tkTd(p.portada_tiktok ? `<img src="${_zmT(_e(p.portada_tiktok), 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px">` : '')}
     ${_tkTd(`<b>${_e((p.titulo || '').slice(0, 64))}</b><br><span style="font-size:0.7rem;color:#aaa;font-family:monospace">${_e(p.sku_interno || '')}</span>`)}
     ${_tkTd(`${p.fotos_tiktok}`, true)}${_tkTd(`<b style="color:#166534">${p.fotos_erp}</b>`, true)}
     ${_tkTd(`<span id="tk-f-${p.id}" style="font-size:0.78rem;color:#888">pendiente</span>`)}</tr>`)
@@ -27640,7 +27642,7 @@ async function _mlRenderPreguntasTab() {
         </div>` : d.preguntas.map(p => `
         <div id="ml-pregunta-${p.id}" style="background:#fff;border:1px solid #eee;border-radius:14px;padding:1.1rem 1.25rem;box-shadow:0 1px 2px rgba(0,0,0,0.03);margin-bottom:0.75rem">
           <div style="display:flex;gap:10px;margin-bottom:0.6rem">
-            ${p.item_imagen ? `<img src="${_escSugerencia(p.item_imagen)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">` : ''}
+            ${p.item_imagen ? `<img src="${_zmT(_escSugerencia(p.item_imagen), 160)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0">` : ''}
             <div style="min-width:0">
               <p style="margin:0;font-size:0.78rem;color:#888;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_escSugerencia(p.item_titulo || p.item_id || '')}</p>
               <p style="margin:2px 0 0;font-size:0.92rem;font-weight:600">${_escSugerencia(p.texto)}</p>
@@ -28101,7 +28103,7 @@ async function _mlRenderPublicarTab() {
                     <div onclick="${(activo && !excl) ? `mlSeleccionarPortadaColor('${colorKey}',${i})` : ''}"
                          id="ml-foto-${colorId}-${i}"
                          style="cursor:${(activo&&!excl)?'pointer':'default'};border:3px solid ${esPortada?'#3483fa':'#ddd'};border-radius:8px;overflow:hidden;width:80px;height:80px;position:relative;flex-shrink:0;opacity:${excl?0.35:1}">
-                      <img src="${p.source}" style="width:100%;height:100%;object-fit:cover">
+                      <img src="${_zmT(p.source, 480)}" style="width:100%;height:100%;object-fit:cover">
                       ${activo ? `<div onclick="event.stopPropagation();mlToggleFoto('${colorKey}',${i},'${p.source.replace(/'/g,"\\'")}')" title="${excl?'Incluir foto':'Quitar foto'}" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:${excl?'#16a34a':'#e74c3c'};color:#fff;font-size:0.75rem;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,0.3)">${excl?'+':'✕'}</div>` : ''}
                       ${esPortada ? '<div style="position:absolute;bottom:0;left:0;right:0;background:#3483fa;color:#fff;font-size:0.55rem;text-align:center;padding:2px;font-weight:700">PORTADA</div>' : ''}
                     </div>`
@@ -28208,7 +28210,7 @@ async function _mlRenderPublicarTab() {
         <div style="background:#fff;border:1px solid #eee;border-radius:12px;padding:1rem;margin-bottom:0.6rem;box-shadow:0 1px 2px rgba(0,0,0,0.03)">
           <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
             ${foto
-              ? `<img src="${foto}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
+              ? `<img src="${_zmT(foto, 160)}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #eee;flex-shrink:0">`
               : `<div style="width:60px;height:60px;border-radius:8px;background:#f5f5f5;flex-shrink:0"></div>`}
             <div style="flex:1;min-width:180px">
               <p style="font-weight:700;font-size:0.88rem;margin:0 0 1px;color:#222">${r.color || 'Sin color'} · Talla ${r.talla || '—'}</p>
@@ -29083,7 +29085,7 @@ async function _sheinRenderRevision(d) {
           ${(c.fotos || []).map(url => `
             <div onclick="window._sheinToggleFoto(this,'${url.replace(/'/g, "\\'")}')"
                  style="cursor:pointer;border:3px solid #ddd;border-radius:8px;overflow:hidden;width:70px;height:70px;position:relative;flex-shrink:0">
-              <img src="${url}" style="width:100%;height:100%;object-fit:cover">
+              <img src="${_zmT(url, 480)}" style="width:100%;height:100%;object-fit:cover">
               <div class="shein-foto-x" style="display:none;position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#e74c3c;color:#fff;font-size:0.7rem;line-height:1;align-items:center;justify-content:center;font-weight:700">✕</div>
             </div>`).join('')}
         </div>
@@ -31233,7 +31235,7 @@ window.buscarCambioCarrito = (texto) => {
       return `
         <div style="padding:10px;border-bottom:1px solid #f0f0f0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-            ${p.imagen_principal ? `<img src="${p.imagen_principal}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
+            ${p.imagen_principal ? `<img src="${_zmT(p.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f8f8f8">` : ''}
             ${hex ? `<span style="width:12px;height:12px;border-radius:50%;background:${hex};border:1px solid #ddd"></span>` : ''}
             <span style="font-size:0.85rem;font-weight:600">${p.nombre}</span>
             <span style="font-size:0.78rem;color:#888">· ${color}</span>
@@ -31623,7 +31625,7 @@ window.buscarProductoCarrito = (texto) => {
     return `
       <div style="padding:11px 12px;border-bottom:1px solid #f0f0f0">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px">
-          ${g.foto ? `<img src="${g.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:36px;height:36px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
+          ${g.foto ? `<img src="${_zmT(g.foto, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:7px;flex-shrink:0">` : `<div style="width:36px;height:36px;background:#f3f3f3;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center">👠</div>`}
           ${g.hex ? `<span style="width:13px;height:13px;border-radius:50%;background:${g.hex};border:1px solid #ddd;flex-shrink:0"></span>` : ''}
           <span style="font-size:0.86rem;font-weight:600;line-height:1.2">${g.nombre}</span>
           <span style="font-size:0.78rem;color:#888">· ${g.color}</span>
@@ -32606,7 +32608,7 @@ window.buscarModeloCarrito = (texto) => {
     <div onclick="seleccionarModeloCorrida('${g.prod.id}','${g.color.replace(/'/g,"\\'")}')"
          style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0"
          onmouseenter="this.style.background='#f9f9f9'" onmouseleave="this.style.background=''">
-      ${g.prod.imagen_principal ? `<img src="${g.prod.imagen_principal}" style="width:36px;height:36px;object-fit:cover;border-radius:6px">` : '<div style="width:36px;height:36px;background:#eee;border-radius:6px"></div>'}
+      ${g.prod.imagen_principal ? `<img src="${_zmT(g.prod.imagen_principal, 160)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px">` : '<div style="width:36px;height:36px;background:#eee;border-radius:6px"></div>'}
       <div>
         <p style="font-size:0.85rem;font-weight:600;margin:0">${g.prod.nombre} · ${g.color}</p>
         <p style="font-size:0.72rem;color:#888;margin:0">${g.variantes.length} tallas disponibles</p>
@@ -32774,7 +32776,7 @@ window._compMiniatura = (c) => {
   const u = esc(c.url)
   const cuerpo = c.tipo === 'pdf'
     ? `<span style="display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;font-size:0.7rem;font-weight:700;color:#b91c1c">📄 PDF</span>`
-    : `<img src="${u}" alt="Comprobante" loading="lazy" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0">`
+    : `<img src="${_zmT(u, 160)}" alt="Comprobante" loading="lazy" style="width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0">`
   const _pt = { verde: '#16a34a', amarillo: '#eab308', rojo: '#dc2626' }[c.ia_estado]
   return `<a href="${u}" target="_blank" rel="noopener" title="${esc(c.nombre || 'Comprobante')}${c.monto ? ' · $' + c.monto : ''}" style="display:inline-block;position:relative;text-decoration:none">${cuerpo}${_pt ? `<span style="position:absolute;bottom:-3px;left:-3px;background:${_pt};border:2px solid #fff;border-radius:50%;width:12px;height:12px"></span>` : ''}${c.revisado === false ? '<span style="position:absolute;top:-4px;right:-4px;background:#0284c7;color:#fff;border-radius:50%;width:14px;height:14px;font-size:9px;display:flex;align-items:center;justify-content:center">!</span>' : ''}</a>`
 }
@@ -32970,7 +32972,7 @@ window.verSolicitudesLiberacion = async () => {
           const cli = ped.clientes || {}
           return `
             <div class="table-card" style="padding:1rem;margin-bottom:10px;display:flex;align-items:center;gap:12px">
-              ${pr.imagen_principal ? `<img src="${pr.imagen_principal}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}
+              ${pr.imagen_principal ? `<img src="${_zmT(pr.imagen_principal, 160)}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}
               <div style="flex:1">
                 <p style="font-weight:700;margin:0;font-size:0.88rem">${pr.nombre || s.nombre || 'Producto'} ${s.color ? '· '+s.color : ''} ${s.talla ? 'T'+s.talla : ''}</p>
                 <p style="font-size:0.78rem;color:#888;margin:2px 0 0">${_e(cli.nombre || 'Clienta')} pide quitar ${s.cantidad} par(es)</p>
@@ -34237,7 +34239,7 @@ window._wmSincronizarInventario = async (btn) => {
         <div style="width:150px;font-size:0.74rem;color:#475569">
           <a href="${_e(c.url)}" target="_blank" rel="noopener" style="display:block;margin-bottom:6px">${c.tipo === 'pdf'
             ? '<span style="display:flex;align-items:center;justify-content:center;height:150px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;font-weight:700;color:#b91c1c">📄 PDF</span>'
-            : `<img src="${_e(c.url)}" alt="Comprobante" loading="lazy" style="width:150px;height:150px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">`}</a>
+            : `<img src="${_zmT(_e(c.url), 480)}" alt="Comprobante" loading="lazy" style="width:150px;height:150px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0">`}</a>
           <div>${c.monto ? `<strong style="color:#0f172a">Dice que pagó $${parseFloat(c.monto).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</strong><br>` : ''}${new Date(c.created_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })} · ${c.origen === 'portal' ? 'subido por la clienta' : 'subido en el panel'}${c.nota ? `<br><em>${_e(c.nota)}</em>` : ''}</div>
           ${window._compIA(c, id)}
           ${c.revisado === false ? `<button class="btn btn-secondary" style="margin-top:6px;padding:4px 9px;font-size:0.72rem" onclick="pedComprobanteRevisado('${id}','${c.id}')">✓ Ya lo revisé</button>` : '<span style="color:#16a34a;font-weight:600">✓ Revisado</span>'}
@@ -34483,7 +34485,7 @@ window.renderCarritosCA = () => {
     const items = Array.isArray(c.items) ? c.items : []
     const fotos = items.slice(0, 4).map(it => {
       const u = window._urlWA(it.imagen)
-      return u ? `<img src="${u}" loading="lazy" title="${esc(it.nombre || '')} ${esc(it.color || '')} T${esc(it.talla || '')}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #eee">`
+      return u ? `<img src="${_zmT(u, 160)}" loading="lazy" title="${esc(it.nombre || '')} ${esc(it.color || '')} T${esc(it.talla || '')}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #eee">`
                : `<div style="width:48px;height:48px;border-radius:8px;background:#f5f0eb;display:flex;align-items:center;justify-content:center">👠</div>`
     }).join('')
     const pares = items.reduce((s, it) => s + (parseInt(it.cantidad) || 1), 0)
@@ -34768,7 +34770,7 @@ window._corBuscarProd = async (q) => {
   const lista = (window._corCatalogo || []).filter(p => p.activo && `${p.nombre} ${p.sku_interno || ''}`.toLowerCase().includes(q)).slice(0, 8)
   const esc = window._escWA
   res.innerHTML = lista.length ? lista.map(p => `<div onclick="_corAgregarProd('${esc(p.id)}')" style="display:flex;gap:8px;align-items:center;padding:7px 10px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:0.8rem">
-      ${p.imagen_principal ? `<img src="${esc(p.imagen_principal)}" style="width:34px;height:34px;object-fit:cover;border-radius:6px">` : '<span style="width:34px;height:34px;background:#f5f0eb;border-radius:6px;display:inline-block"></span>'}
+      ${p.imagen_principal ? `<img src="${_zmT(esc(p.imagen_principal), 160)}" style="width:34px;height:34px;object-fit:cover;border-radius:6px">` : '<span style="width:34px;height:34px;background:#f5f0eb;border-radius:6px;display:inline-block"></span>'}
       <span>${esc(p.nombre)}<br><span style="color:#94a3b8;font-size:0.7rem">${esc(p.sku_interno || '')}</span></span></div>`).join('') : '<div style="padding:10px;color:#94a3b8;font-size:0.8rem">Sin resultados</div>'
   res.style.display = 'block'
 }
@@ -34849,7 +34851,7 @@ window.abrirNovedadesWA = async () => {
     const p = productos.find(q => q.id === x.producto_id) || {}
     const v = variantes.find(q => q.producto_id === x.producto_id && x.color !== 'default' && q.color === x.color)
     const foto = (v && v.foto_url) || p.imagen_principal
-    return `<div style="text-align:center;width:74px">${foto ? `<img src="${esc(foto)}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #eee">` : '<div style="width:64px;height:64px;border-radius:10px;background:#f5f0eb;margin:0 auto"></div>'}
+    return `<div style="text-align:center;width:74px">${foto ? `<img src="${_zmT(esc(foto), 160)}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #eee">` : '<div style="width:64px;height:64px;border-radius:10px;background:#f5f0eb;margin:0 auto"></div>'}
       <div style="font-size:0.66rem;color:#475569;line-height:1.25;margin-top:3px">${esc(String(p.nombre || '').split(' ')[0])}${x.color !== 'default' ? '<br>' + esc(x.color) : ''}</div></div>`
   }).join('')
   window._novModal(`
