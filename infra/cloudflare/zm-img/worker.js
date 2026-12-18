@@ -4,7 +4,7 @@ const ORIGEN = 'https://res.cloudinary.com/dybdtehhs'
 const UN_ANIO = 31536000
 const SIETE_DIAS = 604800
 // Espejo propio (Supabase Storage, bucket publico 'productos'): m/<ancho>/<vNNN/archivo.ext>.webp con anchos 160/480/1000.
-// Cloudinary sigue siendo el origen principal; el espejo solo se usa de RESPALDO si Cloudinary falla, se queda sin cupo o suspende la cuenta.
+// El espejo se sirve PRIMERO (no gasta transformaciones ni descarga de Cloudinary) y, ademas, es el respaldo si Cloudinary falla o suspende la cuenta.
 const ESPEJO = 'https://zulrlnivrhvwfexqktes.supabase.co/storage/v1/object/public/productos/m'
 const ANCHOS_ESPEJO = [160, 480, 1000]
 
@@ -65,6 +65,24 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Método no permitido', { status: 405, headers: { Allow: 'GET, HEAD, OPTIONS' } })
     }
+    if (url.pathname.startsWith('/m/')) {
+      const claveM = new Request(url.origin + url.pathname, { method: 'GET' })
+      let r = await caches.default.match(claveM)
+      let est = 'HIT'
+      if (!r) {
+        est = 'MISS'
+        let up
+        try { up = await fetch(ESPEJO + url.pathname.slice(2), { headers: { 'User-Agent': 'zm-img-worker' } }) } catch (e) {
+          return new Response('Origen no disponible', { status: 502, headers: comunes(new Headers({ 'Cache-Control': 'no-store', 'X-ZM-Cache': 'ERR' })) })
+        }
+        if (!up.ok) return new Response('No encontrado', { status: 404, headers: comunes(new Headers({ 'Cache-Control': 'no-store', 'X-ZM-Cache': 'ERR' })) })
+        r = new Response(up.body, { status: 200, headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=' + UN_ANIO + ', immutable' } })
+        ctx.waitUntil(caches.default.put(claveM, r.clone()))
+      }
+      const out = new Response(request.method === 'HEAD' ? null : r.body, { status: 200, headers: new Headers(r.headers) })
+      comunes(out.headers); out.headers.set('X-ZM-Cache', est)
+      return out
+    }
     if (!url.pathname.startsWith('/image/upload/')) {
       return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } })
     }
@@ -83,7 +101,11 @@ export default {
       let up = null
       let ok = false
       const esp = parseEspejo(url.pathname)
-      {
+      if (esp) {                     // espejo propio primero: no gasta transformaciones ni descarga de Cloudinary
+        up = await deEspejo(esp.clave, esp.ancho)
+        if (up) { ok = true; estado = 'MISS-ESPEJO' }
+      }
+      if (!ok) {
         try {
           up = await fetch(ORIGEN + url.pathname + url.search, { headers: { Accept: accept, 'User-Agent': 'zm-img-worker' } })
           ok = up.ok

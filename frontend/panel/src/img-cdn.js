@@ -11,9 +11,23 @@ export function zmCdn(u) {
   return CDN + u.slice(CLD.length) + (u.indexOf('?') === -1 ? '?zv=2' : '&zv=2')   // zv=2: ver zmCdn() de la tienda
 }
 
+// Copia propia (espejo en Supabase, servida por el Worker): webp de 160/480/1000 px. No gasta Cloudinary.
+const ESP = 'https://img.zapatillasmay.mx/m/'
+const RE_CLAVE = /\/image\/upload\/(?:[^/]+\/)*?(v\d+\/[^?#]+)/
+export function zmEsp(url, w) {
+  if (!url || typeof url !== 'string' || url.indexOf(CLD.slice(0, 40)) !== 0) return null
+  try { if (localStorage.getItem('zm_img') === 'cloudinary') return null } catch (e) {}
+  const m = url.match(RE_CLAVE)
+  if (!m) return null
+  const a = w <= 160 ? 160 : w <= 480 ? 480 : 1000
+  return ESP + a + '/' + m[1] + '.webp'
+}
+
 export function zmImg(url, w) {
   if (!url || typeof url !== 'string') return url || ''
   if (url.indexOf('/image/upload/') === -1) return url                       // no es Cloudinary
+  const esp = zmEsp(url, w)
+  if (esp) return esp
   if (url.indexOf('/upload/f_auto') !== -1 || url.indexOf(',f_auto') !== -1) return zmCdn(url)   // ya optimizada
   return zmCdn(url.replace('/image/upload/', `/image/upload/w_${w},f_auto,q_auto/`))
 }
@@ -28,6 +42,11 @@ if (typeof window !== 'undefined' && !window.__zmImgListo) {
     if (estado === '2') return
     const src = t.getAttribute('src') || ''
     const srcset = t.getAttribute('srcset') || ''
+    if (estado !== '1' && src.indexOf(ESP) === 0) {   // la copia propia no existe: se pide el original a Cloudinary
+      t.setAttribute('data-zm-fb', '1')
+      const mm = src.match(/\/m\/\d+\/(v\d+\/.+)\.webp$/)
+      if (mm) { t.removeAttribute('srcset'); t.setAttribute('src', CLD + 'w_480,f_auto,q_auto/' + mm[1]); return }
+    }
     if (estado !== '1' && (src.indexOf(CDN) === 0 || srcset.indexOf(CDN) !== -1)) {
       t.setAttribute('data-zm-fb', '1')   // primera falla: se vuelve a pedir a Cloudinary
       const volver = v => v.split(CDN).join(CLD)

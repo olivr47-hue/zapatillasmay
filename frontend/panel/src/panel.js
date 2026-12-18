@@ -1,3 +1,4 @@
+import { zmEsp } from './img-cdn.js'
 import QRCode from 'qrcode'
 import './redes.js'
 import './analytics.js'
@@ -5380,8 +5381,8 @@ window.guardarOportunidad = async () => {
 }
 
 // Miniatura de Cloudinary para las listas del panel (foto de 44 px: antes se bajaba la imagen original completa por cada producto)
-const _thumbProd = (u, w = 96) => (u && u.includes('res.cloudinary.com') && u.includes('/upload/') && !u.includes('/upload/w_'))
-  ? u.replace('/upload/', `/upload/w_${w},h_${w},c_fill,g_auto,f_auto,q_auto/`) : u
+const _thumbProd = (u, w = 96) => zmEsp(u, w) || ((u && u.includes('res.cloudinary.com') && u.includes('/upload/') && !u.includes('/upload/w_'))
+  ? u.replace('/upload/', `/upload/w_${w},h_${w},c_fill,g_auto,f_auto,q_auto/`) : u)
 
 async function cargarProductos(categoriaFiltro, mostrarInactivos = false) {
   const content = document.getElementById('content')
@@ -24938,7 +24939,7 @@ function _visor360RenderPreview(urls) {
   const wrap = document.getElementById('visor360-preview')
   if (!wrap) return
   wrap.innerHTML = urls.map((u, i) => {
-    const thumb = u.replace('/image/upload/', '/image/upload/w_80,h_80,c_fill,f_auto,q_auto/')
+    const thumb = zmEsp(u, 160) || u.replace('/image/upload/', '/image/upload/w_80,h_80,c_fill,f_auto,q_auto/')
     return `<div style="position:relative"><img src="${thumb}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><span style="position:absolute;bottom:1px;right:1px;background:rgba(0,0,0,0.6);color:#fff;font-size:0.55rem;padding:0 3px;border-radius:3px">${i+1}</span></div>`
   }).join('')
 }
@@ -24946,7 +24947,7 @@ function _visor360RenderPreview(urls) {
 function _heroActualizarPreview(url) {
   const wrap = document.getElementById('hero-preview-wrap')
   if (!wrap) return
-  const thumb = url.replace('/image/upload/', '/image/upload/w_600,f_auto,q_auto/')
+  const thumb = zmEsp(url, 480) || url.replace('/image/upload/', '/image/upload/w_600,f_auto,q_auto/')
   wrap.innerHTML = `<img id="hero-img-preview" src="${thumb}" style="max-height:200px;width:100%;object-fit:cover;border-radius:8px;display:block">`
 }
 
