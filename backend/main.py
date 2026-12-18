@@ -13,6 +13,7 @@ from routers import productos, sucursales, inventario, clientes, pedidos, imagen
 from routers import empleados
 from routers import seo
 from routers import seo_auditoria
+from routers import imgmk
 from routers import tiktok
 from routers import tiktok_excel
 from routers import catalogos
@@ -229,6 +230,7 @@ _CACHE_PUBLICA = {"/productos/", "/productos/inicio", "/productos/nuevos", "/var
                   "/config/envio", "/catalogos/", "/sucursales/"}
 
 app.include_router(productos.router)
+app.include_router(imgmk.router)
 app.include_router(marketplace.router)
 app.include_router(marketplace.router_vendedor)
 app.include_router(demo_router.router)

@@ -1496,7 +1496,8 @@ def _cloudinary_optimizar(url_imagen: str) -> str:
     marcador = "/image/upload/"
     if marcador not in url_imagen:
         return url_imagen
-    return url_imagen.replace(marcador, f"{marcador}f_jpg,q_auto/", 1)
+    from routers.imgmk import url_mk   # recorte propio con Pillow; respaldo = Cloudinary
+    return url_mk("sh_jpg", url_imagen, url_imagen.replace(marcador, f"{marcador}f_jpg,q_auto/", 1))
 
 
 def _cloudinary_recorte_80x80(url_imagen: str) -> str:
@@ -1512,7 +1513,8 @@ def _cloudinary_recorte_80x80(url_imagen: str) -> str:
     marcador = "/image/upload/"
     if marcador not in url_imagen:
         return url_imagen
-    return url_imagen.replace(marcador, f"{marcador}c_fill,g_auto,w_80,h_80/", 1)
+    from routers.imgmk import url_mk
+    return url_mk("sh_sw", url_imagen, url_imagen.replace(marcador, f"{marcador}c_fill,g_auto,w_80,h_80/", 1))
 
 
 # Requisitos OFICIALES confirmados directo del portal de SHEIN (texto exacto visto
@@ -1533,7 +1535,8 @@ def _cloudinary_ajustar_detalle(url_imagen: str) -> str:
     marcador = "/image/upload/"
     if marcador not in url_imagen:
         return url_imagen
-    return url_imagen.replace(marcador, f"{marcador}c_pad,b_white,w_1500,h_2000/", 1)
+    from routers.imgmk import url_mk
+    return url_mk("sh_det", url_imagen, url_imagen.replace(marcador, f"{marcador}c_pad,b_white,w_1500,h_2000/", 1))
 
 
 def _cloudinary_ajustar_cuadrada(url_imagen: str) -> str:
@@ -1541,7 +1544,8 @@ def _cloudinary_ajustar_cuadrada(url_imagen: str) -> str:
     marcador = "/image/upload/"
     if marcador not in url_imagen:
         return url_imagen
-    return url_imagen.replace(marcador, f"{marcador}c_fill,g_auto,w_1500,h_1500/", 1)
+    from routers.imgmk import url_mk
+    return url_mk("sh_sq", url_imagen, url_imagen.replace(marcador, f"{marcador}c_fill,g_auto,w_1500,h_1500/", 1))
 
 
 @router.get("/mis-productos")

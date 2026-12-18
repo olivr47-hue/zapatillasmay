@@ -32,7 +32,11 @@ _MAX_BYTES = 12 * 1024 * 1024
 def _resize_cloudinary(url, max_px=1200):
     if not url or "res.cloudinary.com" not in url or "/upload/" not in url:
         return url
-    return url.replace("/upload/", f"/upload/w_{max_px},h_{max_px},c_limit,q_auto,f_jpg/", 1)
+    viejo = url.replace("/upload/", f"/upload/w_{max_px},h_{max_px},c_limit,q_auto,f_jpg/", 1)
+    if max_px == 1200:   # recorte propio con Pillow (no gasta transformaciones de Cloudinary); si falla, redirige al de Cloudinary
+        from routers.imgmk import url_mk
+        return url_mk("tt", url, viejo)
+    return viejo
 
 
 CAT_MAP = {

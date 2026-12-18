@@ -693,7 +693,11 @@ def _cloudinary_cuadrada(url: str, size: int = 2200) -> str:
     marcador = "/image/upload/"
     if not url or marcador not in url:
         return url
-    return url.replace(marcador, f"{marcador}c_fill,g_auto,w_{size},h_{size}/", 1)
+    viejo = url.replace(marcador, f"{marcador}c_fill,g_auto,w_{size},h_{size}/", 1)
+    if size == 2200:   # recorte propio con Pillow (no gasta transformaciones de Cloudinary); si falla, redirige al de Cloudinary
+        from routers.imgmk import url_mk
+        return url_mk("wm", url, viejo)
+    return viejo
 
 
 def _talla_display(talla) -> str:
