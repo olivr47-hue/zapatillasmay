@@ -79,12 +79,23 @@ def _original(clave):
     b = _ORIG.get(clave)
     if b is not None:
         return b
-    r = requests.get(CLD + clave, timeout=30)
-    r.raise_for_status()
-    if len(r.content) > 15 * 1024 * 1024:
-        raise ValueError("foto demasiado grande")
-    _ORIG.put(clave, r.content)
-    return r.content
+    try:
+        r = requests.get(CLD + clave, timeout=30)
+        r.raise_for_status()
+        datos = r.content
+        if len(datos) > 15 * 1024 * 1024:
+            raise ValueError("foto demasiado grande")
+    except Exception as e:
+        # Cloudinary caido, sin cupo o suspendido: se usa la copia propia (webp de 1000 px en Supabase). Sale menos nitida, pero sale.
+        base = os.getenv("SUPABASE_URL", "").rstrip("/")
+        if not base:
+            raise
+        r2 = requests.get(f"{base}/storage/v1/object/public/productos/m/1000/{clave}.webp", timeout=30)
+        r2.raise_for_status()
+        datos = r2.content
+        print(f"[img-mk] Cloudinary fallo ({e}); se usa la copia de Supabase para {clave}")
+    _ORIG.put(clave, datos)
+    return datos
 
 
 def _sobre_blanco(im):
