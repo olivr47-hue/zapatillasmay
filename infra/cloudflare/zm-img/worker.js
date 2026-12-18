@@ -3,6 +3,35 @@
 const ORIGEN = 'https://res.cloudinary.com/dybdtehhs'
 const UN_ANIO = 31536000
 const SIETE_DIAS = 604800
+// Espejo propio (Supabase Storage, bucket publico 'productos'): m/<ancho>/<vNNN/archivo.ext>.webp con anchos 160/480/1000.
+// Se sirve PRIMERO (no gasta transformaciones de Cloudinary) y sirve de respaldo si Cloudinary falla o suspende la cuenta.
+const ESPEJO = 'https://zulrlnivrhvwfexqktes.supabase.co/storage/v1/object/public/productos/m'
+const ANCHOS_ESPEJO = [160, 480, 1000]
+
+// Devuelve {clave, ancho} si la transformacion pedida solo cambia el tamano (se puede resolver con el espejo);
+// null si lleva recortes/rellenos/efectos que el espejo no reproduce.
+function parseEspejo(pathname) {
+  const m = pathname.match(/^\/image\/upload\/((?:[^/]+\/)*?)(v\d+\/.+)$/)
+  if (!m) return null
+  const trans = m[1].replace(/\/$/, '')
+  if (trans) {
+    for (const t of trans.split(/[,/]/)) {
+      if (/^(c_(?!fit$|limit$|scale$)|e_|b_|a_|r_|g_|l_|o_|x_|y_|z_|fl_|dpr_|ar_)/.test(t)) return null
+      if (/^f_(?!auto$|webp$|avif$|jpg$|png$)/.test(t)) return null
+    }
+  }
+  const w = trans.match(/(?:^|[,/])w_(\d+)/)
+  const pedido = w ? parseInt(w[1], 10) : 1000
+  const ancho = ANCHOS_ESPEJO.find(a => a >= pedido) || ANCHOS_ESPEJO[ANCHOS_ESPEJO.length - 1]
+  const clave = decodeURIComponent(m[2]).split('/').map(encodeURIComponent).join('/')
+  return { clave, ancho }
+}
+async function deEspejo(clave, ancho) {
+  try {
+    const r = await fetch(`${ESPEJO}/${ancho}/${clave}.webp`, { headers: { 'User-Agent': 'zm-img-worker' } })
+    return r.ok ? r : null
+  } catch (e) { return null }
+}
 
 function formato(accept) {
   if (/image\/avif/i.test(accept)) return 'avif'
@@ -42,8 +71,8 @@ export default {
 
     const accept = sinJxl(request.headers.get('Accept') || '')
     const claveUrl = new URL(url.toString())
-    // _zf2 (antes _zf): clave nueva a propósito, para dejar atrás las copias JXL que ya estaban guardadas
-    claveUrl.searchParams.set('_zf2', formato(accept))
+    // _zf3 (antes _zf2/_zf): clave nueva a propósito, para dejar atrás las copias JXL que ya estaban guardadas
+    claveUrl.searchParams.set('_zf3', formato(accept))
     const clave = new Request(claveUrl.toString(), { method: 'GET' })
     const cache = caches.default
 
@@ -51,18 +80,30 @@ export default {
     let estado = 'HIT'
     if (!res) {
       estado = 'MISS'
-      let up
-      try {
-        up = await fetch(ORIGEN + url.pathname + url.search, { headers: { Accept: accept, 'User-Agent': 'zm-img-worker' } })
-      } catch (e) {
-        return new Response('Origen no disponible', { status: 502, headers: comunes(new Headers({ 'Cache-Control': 'no-store', 'X-ZM-Cache': 'ERR' })) })
+      let up = null
+      let ok = false
+      const esp = parseEspejo(url.pathname)
+      if (esp) {
+        up = await deEspejo(esp.clave, esp.ancho)
+        if (up) { ok = true; estado = 'MISS-ESPEJO' }
       }
-      if (!up.ok) {
-        const h = comunes(new Headers())
-        h.set('Content-Type', up.headers.get('Content-Type') || 'text/plain')
-        h.set('Cache-Control', 'no-store')
-        h.set('X-ZM-Cache', 'ERR')
-        return new Response(request.method === 'HEAD' ? null : up.body, { status: up.status, headers: h })
+      if (!ok) {
+        try {
+          up = await fetch(ORIGEN + url.pathname + url.search, { headers: { Accept: accept, 'User-Agent': 'zm-img-worker' } })
+          ok = up.ok
+        } catch (e) { up = null }
+        if (!ok && esp) {            // Cloudinary caido, sin cupo o suspendido: se usa la copia mas grande del espejo
+          const r2 = await deEspejo(esp.clave, 1000)
+          if (r2) { up = r2; ok = true; estado = 'RESPALDO-ESPEJO' }
+        }
+        if (!up) return new Response('Origen no disponible', { status: 502, headers: comunes(new Headers({ 'Cache-Control': 'no-store', 'X-ZM-Cache': 'ERR' })) })
+        if (!ok) {
+          const h = comunes(new Headers())
+          h.set('Content-Type', up.headers.get('Content-Type') || 'text/plain')
+          h.set('Cache-Control', 'no-store')
+          h.set('X-ZM-Cache', 'ERR')
+          return new Response(request.method === 'HEAD' ? null : up.body, { status: up.status, headers: h })
+        }
       }
       const versionada = /\/v\d{6,}\//.test(url.pathname)
       const h = new Headers()

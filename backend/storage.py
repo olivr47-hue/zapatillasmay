@@ -20,6 +20,13 @@ def subir_imagen(archivo, carpeta="productos"):
             {"fetch_format": "auto"}
         ]
     )
+    try:   # copia propia en Supabase (respaldo si Cloudinary falla); nunca debe romper la subida
+        from espejo_fotos import espejar, clave_cloudinary
+        contenido = archivo if isinstance(archivo, (bytes, bytearray)) else (archivo.read() if hasattr(archivo, "read") else None)
+        if contenido:
+            espejar(bytes(contenido), clave_cloudinary(resultado))
+    except Exception as e:
+        print(f"[storage] espejo: {e}")
     return {
         "url": resultado["secure_url"],
         "public_id": resultado["public_id"]
