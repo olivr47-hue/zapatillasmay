@@ -120,6 +120,6 @@
     { "source": "/vendedor",       "destination": "/vendedor.html" },
     { "source": "/marketplace",    "destination": "/marketplace.html" },
     { "source": "/marketplace/:slug", "destination": "/marketplace-producto.html" },
-    { "source": "/((?!.*\\.).*)",   "destination": "/index.html" }
+    { "source": "/devoluciones", "destination": "/index.html" }
   ]
 }

@@ -116,6 +116,23 @@ _CC_VERCEL_RESPALDO = {
 }
 
 
+_HTML_404_PRODUCTO = (
+    '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    '<meta name="robots" content="noindex, follow">'
+    '<title>Modelo no disponible | Zapatillas May</title>'
+    '<style>body{margin:0;font-family:Arial,sans-serif;background:#fdf8f5;color:#3b2a24;display:flex;'
+    'min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px}'
+    'h1{font-size:1.6rem;margin:0 0 8px}p{margin:0 0 20px;color:#7a6259}'
+    'a{display:inline-block;margin:4px;padding:11px 22px;border-radius:24px;background:#C8967A;'
+    'color:#fff;text-decoration:none;font-weight:600}</style></head><body><main>'
+    '<h1>Este modelo ya no está disponible</h1>'
+    '<p>Puede que el enlace esté mal escrito o que el modelo se haya agotado.</p>'
+    '<a href="/">Ir al inicio</a><a href="/tacones">Ver tacones</a><a href="/sandalias">Ver sandalias</a>'
+    '</main></body></html>'
+)
+
+
 @router.get("/seo/producto/{sku}")
 def producto_ssr(sku: str, request: Request):
     """Sirve producto.html con meta tags y datos del producto pre-inyectados para indexación SEO."""
@@ -153,7 +170,8 @@ def _producto_ssr_inner(sku: str, request: Request):
         if _rd and _rd[0].get("slug_nuevo"):
             _q = str(request.url.query)
             return RedirectResponse(url=f"https://zapatillasmay.mx/producto/{_rd[0]['slug_nuevo']}" + (f"?{_q}" if _q else ""), status_code=301)
-        return RedirectResponse(url="https://zapatillasmay.mx/", status_code=302)
+        # Ficha que no existe (o ya no esta activa): 404 real con noindex, no 302 a la home (soft 404).
+        return HTMLResponse(content=_HTML_404_PRODUCTO, status_code=404, headers={"X-Robots-Tag": "noindex, follow"})
 
     p = datos[0]
 
