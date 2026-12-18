@@ -4,7 +4,7 @@ const ORIGEN = 'https://res.cloudinary.com/dybdtehhs'
 const UN_ANIO = 31536000
 const SIETE_DIAS = 604800
 // Espejo propio (Supabase Storage, bucket publico 'productos'): m/<ancho>/<vNNN/archivo.ext>.webp con anchos 160/480/1000.
-// Se sirve PRIMERO (no gasta transformaciones de Cloudinary) y sirve de respaldo si Cloudinary falla o suspende la cuenta.
+// Cloudinary sigue siendo el origen principal; el espejo solo se usa de RESPALDO si Cloudinary falla, se queda sin cupo o suspende la cuenta.
 const ESPEJO = 'https://zulrlnivrhvwfexqktes.supabase.co/storage/v1/object/public/productos/m'
 const ANCHOS_ESPEJO = [160, 480, 1000]
 
@@ -83,11 +83,7 @@ export default {
       let up = null
       let ok = false
       const esp = parseEspejo(url.pathname)
-      if (esp) {
-        up = await deEspejo(esp.clave, esp.ancho)
-        if (up) { ok = true; estado = 'MISS-ESPEJO' }
-      }
-      if (!ok) {
+      {
         try {
           up = await fetch(ORIGEN + url.pathname + url.search, { headers: { Accept: accept, 'User-Agent': 'zm-img-worker' } })
           ok = up.ok
