@@ -7,6 +7,21 @@ const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</
 const $$ = (n) => '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })
 const MP = { tab: 'resumen', filtroProd: 'pendiente', filtroPed: '', datos: {} }
 
+// Horario de la tienda (hora de México) + 1h de margen: fuera de esto no hay nadie viendo el
+// panel, así que no vale la pena seguir pidiéndole al servidor cada rato (deja que Railway
+// duerma el servicio). No afecta las respuestas de WhatsApp: esas llegan por webhook, no por aquí.
+function _dentroDeHorario() {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
+    const o = {}; partes.forEach(p => { o[p.type] = p.value })
+    const HORARIO = { Mon: [10, 16], Tue: [10, 20], Wed: [10, 20], Thu: [10, 20], Fri: [10, 20], Sat: [10, 16] }  // domingo: cerrado
+    const r = HORARIO[o.weekday]
+    if (!r) return false
+    const ahora = parseInt(o.hour, 10) + parseInt(o.minute, 10) / 60
+    return ahora >= r[0] - 1 && ahora < r[1] + 1
+  } catch (e) { return true }
+}
+
 async function mpApi(ruta, op = {}) {
   const r = await fetch(API + ruta, { method: op.method || 'GET', headers: op.json !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: op.json !== undefined ? JSON.stringify(op.json) : undefined })
   const d = await r.json().catch(() => ({}))
@@ -190,6 +205,8 @@ window.mpGuardarAjustes = async () => {
 // número de pendientes en el menú (vendedores + productos por aprobar + pedidos por enviar)
 async function mpBadge() {
   if (!_esAdmin()) return   // solo con sesión de administrador (sin sesión el servidor responde 401 y el panel muestra «sesión expirada» en la pantalla de entrada)
+  if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!_dentroDeHorario()) return  // fuera de horario: sin sondeo
   try {
     const r = await mpApi('/marketplace/admin/resumen')
     const n = (r.vendedores_pendientes || 0) + (r.productos_por_aprobar || 0)

@@ -9,6 +9,21 @@ const visto = () => { try { return localStorage.getItem('zm_avisos_visto') || ''
 const marcarVisto = () => { try { localStorage.setItem('zm_avisos_visto', new Date().toISOString()) } catch (e) {} }
 const nuevos = () => { const v = visto(); return AVISOS.filter(a => !v || a.created_at > v).length }
 
+// Horario de la tienda (hora de México) + 1h de margen: fuera de esto no hay nadie viendo el
+// panel, así que no vale la pena seguir pidiéndole al servidor cada rato (deja que Railway
+// duerma el servicio). No afecta las respuestas de WhatsApp: esas llegan por webhook, no por aquí.
+function _dentroDeHorario() {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
+    const o = {}; partes.forEach(p => { o[p.type] = p.value })
+    const HORARIO = { Mon: [10, 16], Tue: [10, 20], Wed: [10, 20], Thu: [10, 20], Fri: [10, 20], Sat: [10, 16] }  // domingo: cerrado
+    const r = HORARIO[o.weekday]
+    if (!r) return false
+    const ahora = parseInt(o.hour, 10) + parseInt(o.minute, 10) / 60
+    return ahora >= r[0] - 1 && ahora < r[1] + 1
+  } catch (e) { return true }
+}
+
 function hace(iso) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
   if (s < 60) return 'ahora'
@@ -27,6 +42,8 @@ function pintarBadge() {
 
 async function cargar() {
   if (!localStorage.getItem('erp_token') && !window._empleadoActual) return
+  if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!_dentroDeHorario()) return  // fuera de horario: sin sondeo
   try {
     const r = await fetch(API + '/push/panel-recientes')
     if (!r.ok) return
