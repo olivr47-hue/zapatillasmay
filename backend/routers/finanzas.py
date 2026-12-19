@@ -986,6 +986,25 @@ def tu_utilidad_desglose(sucursal_id: str, mes: str = None):
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 
+@router.get("/rentabilidad")
+def rentabilidad(meses: int = 4):
+    """Utilidad general del negocio: venta - costo de produccion (productos.costo), por mes y por canal (90 dias),
+    junto con lo comprado a proveedores por mes. Sin pedidos cancelados. No descuenta comisiones, anuncios ni nomina."""
+    try:
+        from database import supabase_rpc
+        from cache import cache_get, cache_set
+        meses = max(1, min(int(meses), 12))
+        _ck = f"rentabilidad_{meses}"
+        _hit = cache_get(_ck)
+        if _hit is not None:
+            return _hit
+        data = supabase_rpc("rentabilidad_resumen", {"p_meses": meses}) or {"por_mes": [], "por_canal": []}
+        cache_set(_ck, data, 60)
+        return data
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
 @router.get("/estado-resultados/{sucursal_id}")
 def estado_resultados(sucursal_id: str):
     """Últimos 6 meses. Los meses se calculan EN PARALELO (antes uno tras otro: eran decenas de consultas seguidas y Finanzas tardaba en

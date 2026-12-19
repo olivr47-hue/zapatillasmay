@@ -118,7 +118,7 @@ _SOLO_ADMIN = [(m, _re.compile(r)) for m, r in (
     ("*",   r"/tiktok(?!/(resumen|productos|producto/[^/]+|nuevos/lista|nuevos/publicar)$)(/.*)?"),
     ("*",   r"/emails(/.*)?"),                                   # buzón corporativo (contacto-web es público: se evalúa antes)
     ("*",   r"/push/(enviar|suscriptores|lista|historial|diagnostico)"),
-    ("*",   r"/finanzas/(reporte|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),
+    ("*",   r"/finanzas/(reporte|rentabilidad|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),
     ("*",   r"/finanzas/ordenes/[^/]+/(abonos|marcar-pagada|marcar-cancelada|editar)"),
     ("POST|PATCH|DELETE", r"/sucursales(/.*)?"),
     ("POST", r"/(seo|config)(/.*)?"),
@@ -132,7 +132,7 @@ _SOLO_ADMIN = [(m, _re.compile(r)) for m, r in (
 # Lo de dinero del negocio (reportes, cuentas por pagar/cobrar, deudas, caja...): además de ser administrador, hay que tener el permiso
 # «ver Finanzas» (se quita desde Empleados a quien administra pero no debe ver las finanzas).
 _SOLO_FINANZAS = [(m, _re.compile(r)) for m, r in (
-    ("*",   r"/finanzas/(reporte|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),
+    ("*",   r"/finanzas/(reporte|rentabilidad|estado-resultados|flujo|cuentas-por-cobrar|cuentas-por-pagar|valor-inventario|proyeccion|saldo|deudas|gastos|gastos-fijos|exportar-contador|caja)(/.*)?"),
     ("*",   r"/finanzas/ordenes/[^/]+/(abonos|marcar-pagada|marcar-cancelada|editar)"),
 )]
 

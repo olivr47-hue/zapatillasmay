@@ -120,45 +120,45 @@ const CATEGORIAS = [
 const modulos = [
   { id: 'dashboard', icon: '📊', label: 'Dashboard', section: 'Principal', soloAdmin: true },
   { id: 'pos', icon: '🛒', label: 'Punto de venta', section: 'Principal' },
-  { id: 'productos', icon: '👠', label: 'Productos', section: 'Catalogo' },
-  { id: 'resenas', icon: '⭐', label: 'Reseñas', section: 'Catalogo', soloAdmin: true },
-  { id: 'inventario', icon: '📦', label: 'Inventario', section: 'Catalogo' },
-  { id: 'conteo', icon: '📋', label: 'Conteo de inventario', section: 'Catalogo' },
-  { id: 'carritos', icon: '🛒', label: 'Carritos', section: 'Ventas' },
+  { id: 'analisis', icon: '📈', label: 'Análisis', section: 'Principal' },
   { id: 'pedidos', icon: '🛍️', label: 'Pedidos', section: 'Ventas' },
-  { id: 'clientes', icon: '👥', label: 'Clientes', section: 'Ventas' },
-  { id: 'historial', icon: '📋', label: 'Historial', section: 'Ventas' },
-  { id: 'analisis', icon: '📈', label: 'Analisis', section: 'Ventas' },
-  { id: 'finanzas', icon: '💰', label: 'Finanzas', section: 'Finanzas', soloAdmin: true, soloFinanzas: true },
-  { id: 'cobro-libre', icon: '🔗', label: 'Link de cobro libre', section: 'Finanzas', soloAdmin: true },
-  { id: 'proveedores', icon: '🏭', label: 'Proveedores', section: 'Finanzas', soloAdmin: true },   // el directorio no muestra dinero: lo ven y dan de alta también quienes no tienen «ver Finanzas»
-  { id: 'sucursales', icon: '🏪', label: 'Sucursales', section: 'Configuracion', soloAdmin: true },
-  { id: 'empleados', icon: '👤', label: 'Empleados', section: 'Configuracion', soloAdmin: true },
-  { id: 'seo', icon: '🔍', label: 'SEO y Sitio', section: 'Configuracion', soloAdmin: true },
-  { id: 'editor-visual', icon: '🖌️', label: 'Editor visual', section: 'Configuracion', soloAdmin: true },
-  { id: 'envio', icon: '🚚', label: 'Envíos', section: 'Configuracion', soloAdmin: true },
-  { id: 'conversaciones', icon: '💬', label: 'Conversaciones', section: 'Ventas' },
-  { id: 'envios', icon: '📣', label: 'Envíos masivos', section: 'Ventas' },
-  { id: 'catalogos', icon: '📖', label: 'Catálogos', section: 'Catalogo', soloAdmin: true },
-  { id: 'redes', icon: '📣', label: 'Publicaciones', section: 'Catalogo', soloAdmin: true },
-  { id: 'marketplace', icon: '🛍️', label: 'Marketplace', section: 'Catalogo', soloAdmin: true },
-  { id: 'prospectos', icon: '🧪', label: 'Renta del sistema', section: 'Catalogo', soloAdmin: true },
-  { id: 'orden-home', icon: '🏠', label: 'Orden en Home', section: 'Catalogo', soloAdmin: true },
-  { id: 'buen-fin', icon: '🏷️', label: 'Buen Fin', section: 'Catalogo', soloAdmin: true },
-  { id: 'generar-nombres', icon: '✏️', label: 'Generar nombres', section: 'Catalogo', soloAdmin: true },
-  { id: 'mercadolibre', icon: '🛒', label: 'MercadoLibre', section: 'Integraciones', soloAdmin: true },
-  { id: 'shein', icon: '🛍️', label: 'SHEIN', section: 'Integraciones', soloAdmin: true },
-  { id: 'walmart', icon: '🏬', label: 'Walmart', section: 'Integraciones', soloAdmin: true },
-  { id: 'amazon', icon: '📦', label: 'Amazon', section: 'Integraciones', soloAdmin: true },
-  { id: 'tiktok', icon: '🎵', label: 'TikTok Shop', section: 'Integraciones' },
-  { id: 'temu', icon: '🛍️', label: 'Temu', section: 'Integraciones', soloAdmin: true },
-  { id: 'conexiones', icon: '🔌', label: 'Conexiones', section: 'Integraciones', soloAdmin: true },
-  { id: 'notificaciones', icon: '🔔', label: 'Notificaciones push', section: 'Integraciones', soloAdmin: true },
-  { id: 'correo', icon: '📧', label: 'Correo corporativo', section: 'Principal', soloAdmin: true },
-  { id: 'analytics', icon: '📊', label: 'Analítica', section: 'Integraciones', soloAdmin: true },
-  { id: 'referidos', icon: '🎁', label: 'Referidos', section: 'Ventas', soloAdmin: true },
+  { id: 'carritos', icon: '🛒', label: 'Carritos', section: 'Ventas' },
   { id: 'carritos-abandonados', icon: '🛒', label: 'Carritos abandonados', section: 'Ventas', soloAdmin: true },
-  { id: 'sugerencias', icon: '💡', label: 'Sugerencias', section: 'Ventas', soloAdmin: true },
+  { id: 'historial', icon: '📋', label: 'Historial', section: 'Ventas' },
+  { id: 'cobro-libre', icon: '🔗', label: 'Link de cobro libre', section: 'Ventas', soloAdmin: true },
+  { id: 'clientes', icon: '👥', label: 'Clientes', section: 'Clientes' },
+  { id: 'conversaciones', icon: '💬', label: 'Conversaciones', section: 'Clientes' },
+  { id: 'resenas', icon: '⭐', label: 'Reseñas', section: 'Clientes', soloAdmin: true },
+  { id: 'referidos', icon: '🎁', label: 'Referidos', section: 'Clientes', soloAdmin: true },
+  { id: 'sugerencias', icon: '💡', label: 'Sugerencias', section: 'Clientes', soloAdmin: true },
+  { id: 'productos', icon: '👠', label: 'Productos', section: 'Catálogo e inventario' },
+  { id: 'inventario', icon: '📦', label: 'Inventario', section: 'Catálogo e inventario' },
+  { id: 'conteo', icon: '📋', label: 'Conteo de inventario', section: 'Catálogo e inventario' },
+  { id: 'generar-nombres', icon: '✏️', label: 'Generar nombres', section: 'Catálogo e inventario', soloAdmin: true },
+  { id: 'orden-home', icon: '🏠', label: 'Orden en Home', section: 'Catálogo e inventario', soloAdmin: true },
+  { id: 'buen-fin', icon: '🏷️', label: 'Buen Fin', section: 'Catálogo e inventario', soloAdmin: true },
+  { id: 'envios', icon: '📣', label: 'Envíos masivos', section: 'Marketing' },
+  { id: 'redes', icon: '📣', label: 'Publicaciones', section: 'Marketing', soloAdmin: true },
+  { id: 'catalogos', icon: '📖', label: 'Catálogos', section: 'Marketing', soloAdmin: true },
+  { id: 'notificaciones', icon: '🔔', label: 'Notificaciones push', section: 'Marketing', soloAdmin: true },
+  { id: 'analytics', icon: '📊', label: 'Analítica', section: 'Marketing', soloAdmin: true },
+  { id: 'seo', icon: '🔍', label: 'SEO y Sitio', section: 'Marketing', soloAdmin: true },
+  { id: 'editor-visual', icon: '🖌️', label: 'Editor visual', section: 'Marketing', soloAdmin: true },
+  { id: 'mercadolibre', icon: '🛒', label: 'MercadoLibre', section: 'Canales de venta', soloAdmin: true },
+  { id: 'tiktok', icon: '🎵', label: 'TikTok Shop', section: 'Canales de venta' },
+  { id: 'shein', icon: '🛍️', label: 'SHEIN', section: 'Canales de venta', soloAdmin: true },
+  { id: 'walmart', icon: '🏬', label: 'Walmart', section: 'Canales de venta', soloAdmin: true },
+  { id: 'amazon', icon: '📦', label: 'Amazon', section: 'Canales de venta', soloAdmin: true },
+  { id: 'temu', icon: '🛍️', label: 'Temu', section: 'Canales de venta', soloAdmin: true },
+  { id: 'marketplace', icon: '🛍️', label: 'Marketplace', section: 'Canales de venta', soloAdmin: true },
+  { id: 'finanzas', icon: '💰', label: 'Finanzas', section: 'Finanzas', soloAdmin: true, soloFinanzas: true },
+  { id: 'proveedores', icon: '🏭', label: 'Proveedores', section: 'Finanzas', soloAdmin: true },   // el directorio no muestra dinero: lo ven y dan de alta también quienes no tienen «ver Finanzas»
+  { id: 'correo', icon: '📧', label: 'Correo corporativo', section: 'Sistema', soloAdmin: true },
+  { id: 'conexiones', icon: '🔌', label: 'Conexiones', section: 'Sistema', soloAdmin: true },
+  { id: 'sucursales', icon: '🏪', label: 'Sucursales', section: 'Sistema', soloAdmin: true },
+  { id: 'empleados', icon: '👤', label: 'Empleados', section: 'Sistema', soloAdmin: true },
+  { id: 'envio', icon: '🚚', label: 'Config. de envíos', section: 'Sistema', soloAdmin: true },
+  { id: 'prospectos', icon: '🧪', label: 'Renta del sistema', section: 'Sistema', soloAdmin: true },
 ]
 
 let moduloActivo = window._empleadoActual?.rol === 'admin' ? 'dashboard' : 'pos'
@@ -2269,6 +2269,7 @@ async function cargarFinanzas(sucursalElegida) {
         <button class="btn btn-primary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('gastos')">💸 Gastos</button>
         <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('cmv')">📦 Costo mercancía</button>
         <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('estado')">📊 Estado de resultados</button>
+        <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('rentabilidad')">💹 Rentabilidad</button>
         <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('flujo')">💧 Flujo de efectivo</button>
         <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('proyeccion')">📈 Proyección</button>
         <button class="btn btn-secondary" style="font-size:0.82rem" onclick="mostrarTabFinanzas('caja')">📋 Historial caja</button>
@@ -2575,6 +2576,82 @@ window.mostrarTabFinanzas = (tab) => {
     mostrarProyeccion()
   } else if (tab === 'inventario') {
     mostrarValorInventario()
+  } else if (tab === 'rentabilidad') {
+    mostrarRentabilidad()
+  }
+}
+
+// Utilidad GENERAL del negocio (venta − costo de producción), por mes y por canal, junto con lo comprado a proveedores.
+// A nivel de módulo (no dentro de renderPanel) para que la vea mostrarTabFinanzas.
+window.mostrarRentabilidad = async () => {
+  const container = document.getElementById('fin-tab-contenido')
+  if (!container) return
+  container.innerHTML = '<p style="padding:2rem;color:#888">Calculando rentabilidad...</p>'
+  try {
+    const res = await fetch(API + '/finanzas/rentabilidad?meses=4')
+    const d = await res.json()
+    if (!res.ok || d.error) throw new Error(d.error || ('HTTP ' + res.status))
+    const $ = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Number(n || 0)).toLocaleString('es-MX', { maximumFractionDigits: 0 })
+    const _MES =['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+    const nomMes = (m) => { const [y, mm] = String(m).split('-'); return _MES[Number(mm) - 1] + ' ' + y }
+    const colMargen = (m) => (m == null ? '#888' : m >= 30 ? '#2e7d32' : m >= 20 ? '#b5651d' : '#c62828')
+    const NOM_CANAL = { portal_mayoreo: 'Portal mayoreo', sucursal: 'Sucursal', tiktok: 'TikTok Shop', mercadolibre: 'MercadoLibre', web: 'Tienda web', shein: 'SHEIN', whatsapp: 'WhatsApp', walmart: 'Walmart', fb_marketplace: 'FB Marketplace', amazon: 'Amazon', temu: 'Temu' }
+    const th = 'padding:10px 14px;font-weight:600;color:#555;text-align:right'
+    const td = 'padding:10px 14px;text-align:right'
+    const meses = d.por_mes || []
+    const canales = d.por_canal || []
+    const filaMes = (r) => {
+      const dif = (r.comprado || 0) - (r.costo_prod || 0)
+      return `<tr style="border-bottom:1px solid #f0f0f0">
+        <td style="${td};text-align:left;font-weight:600">${nomMes(r.mes)}</td>
+        <td style="${td}">${$(r.venta)}</td>
+        <td style="${td}">${$(r.costo_prod)}</td>
+        <td style="${td};font-weight:700">${$(r.utilidad)}</td>
+        <td style="${td};font-weight:700;color:${colMargen(r.margen)}">${r.margen == null ? '—' : r.margen + '%'}</td>
+        <td style="${td}">${$(r.comprado)}</td>
+        <td style="${td};color:${dif > 0 ? '#b5651d' : '#2e7d32'}" title="Comprado − costo de lo vendido: positivo = el inventario creció">${dif > 0 ? '+' : ''}${$(dif)}</td>
+        <td style="${td};color:${r.saldo_compras > 0 ? '#c62828' : '#888'}">${$(r.saldo_compras)}</td>
+      </tr>`
+    }
+    const filaCanal = (r) => `<tr style="border-bottom:1px solid #f0f0f0">
+        <td style="${td};text-align:left;font-weight:600">${_e(NOM_CANAL[r.canal] || r.canal)}</td>
+        <td style="${td}">${Number(r.pares || 0).toLocaleString('es-MX')}</td>
+        <td style="${td}">${$(r.venta)}</td>
+        <td style="${td}">${$(r.costo_prod)}</td>
+        <td style="${td};font-weight:700">${$(r.utilidad)}</td>
+        <td style="${td};font-weight:700;color:${colMargen(r.margen)}">${r.margen == null ? '—' : r.margen + '%'}</td>
+      </tr>`
+    container.innerHTML = `
+      <div style="background:white;border-radius:12px;border:1px solid #eee;overflow:hidden;margin-bottom:1.25rem">
+        <div style="padding:1rem 1.5rem;border-bottom:1px solid #eee">
+          <p style="font-weight:700;font-size:0.9rem">💹 Utilidad por mes (venta − costo de producción)</p>
+          <p style="font-size:0.78rem;color:#888;margin-top:2px">Sin pedidos cancelados. El mes en curso va incompleto.</p>
+        </div>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.83rem">
+          <thead><tr style="background:#fafafa;border-bottom:2px solid #eee">
+            <th style="${th};text-align:left">Mes</th><th style="${th}">Venta</th><th style="${th}">Costo prod.</th><th style="${th}">Utilidad</th><th style="${th}">Margen</th>
+            <th style="${th}">Comprado</th><th style="${th}">Inventario ±</th><th style="${th}">Saldo por pagar</th>
+          </tr></thead>
+          <tbody>${meses.length ? meses.map(filaMes).join('') : '<tr><td colspan="8" style="padding:2rem;text-align:center;color:#888">Sin ventas</td></tr>'}</tbody>
+        </table></div>
+      </div>
+      <div style="background:white;border-radius:12px;border:1px solid #eee;overflow:hidden;margin-bottom:1.25rem">
+        <div style="padding:1rem 1.5rem;border-bottom:1px solid #eee">
+          <p style="font-weight:700;font-size:0.9rem">📡 Utilidad por canal — últimos 90 días</p>
+        </div>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.83rem">
+          <thead><tr style="background:#fafafa;border-bottom:2px solid #eee">
+            <th style="${th};text-align:left">Canal</th><th style="${th}">Pares</th><th style="${th}">Venta</th><th style="${th}">Costo prod.</th><th style="${th}">Utilidad</th><th style="${th}">Margen</th>
+          </tr></thead>
+          <tbody>${canales.length ? canales.map(filaCanal).join('') : '<tr><td colspan="6" style="padding:2rem;text-align:center;color:#888">Sin ventas</td></tr>'}</tbody>
+        </table></div>
+      </div>
+      <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:12px;padding:12px 18px;font-size:0.8rem;color:#6d4c00">
+        ⚠️ Es utilidad bruta. No descuenta comisiones ni envío de marketplaces, anuncios, nómina ni gastos operativos (cárgalos en Gastos para verlos en el Estado de resultados).
+        «Inventario ±» = comprado a proveedores − costo de lo vendido: positivo significa que compraste más de lo que vendiste.
+      </div>`
+  } catch (e) {
+    container.innerHTML = '<p style="padding:2rem;color:#c62828">Error cargando rentabilidad: ' + _e(e.message) + '</p>'
   }
 }
 
