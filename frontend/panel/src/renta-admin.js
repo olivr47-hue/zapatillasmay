@@ -5,6 +5,21 @@ const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</
 const ETQ = { nuevo: ['#fff4e5', '#b26a00', 'Nuevo'], contactado: ['#e3f2fd', '#1565c0', 'Contactado'], demo: ['#f3e8ff', '#6d28d9', 'Vio la demo'], cliente: ['#e8f5e9', '#2e7d32', 'Cliente'], descartado: ['#eee', '#666', 'Descartado'] }
 let _pros = []
 
+// Horario de la tienda (hora de México) + 1h de margen: fuera de esto no hay nadie viendo el
+// panel, así que no vale la pena seguir pidiéndole al servidor cada rato (deja que Railway
+// duerma el servicio). No afecta las respuestas de WhatsApp: esas llegan por webhook, no por aquí.
+function _dentroDeHorario() {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
+    const o = {}; partes.forEach(p => { o[p.type] = p.value })
+    const HORARIO = { Mon: [10, 16], Tue: [10, 20], Wed: [10, 20], Thu: [10, 20], Fri: [10, 20], Sat: [10, 16] }  // domingo: cerrado
+    const r = HORARIO[o.weekday]
+    if (!r) return false
+    const ahora = parseInt(o.hour, 10) + parseInt(o.minute, 10) / 60
+    return ahora >= r[0] - 1 && ahora < r[1] + 1
+  } catch (e) { return true }
+}
+
 async function api(ruta, op = {}) {
   const r = await fetch(API + ruta, { method: op.method || 'GET', headers: op.json !== undefined ? { 'Content-Type': 'application/json' } : undefined, body: op.json !== undefined ? JSON.stringify(op.json) : undefined })
   const d = await r.json().catch(() => ({}))
@@ -40,6 +55,8 @@ window.prosNota = async (id, notas_admin) => { try { await api('/demo/admin/pros
 
 async function badge() {
   if (!_esAdmin()) return   // solo con sesión de administrador: sin sesión el servidor responde 401 y el panel lo toma como «sesión expirada»
+  if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!_dentroDeHorario()) return  // fuera de horario: sin sondeo
   try {
     const l = await api('/demo/admin/prospectos')
     const n = l.filter(p => p.estado === 'nuevo').length

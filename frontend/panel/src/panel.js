@@ -220,10 +220,29 @@ export function renderPanel() {
     }
   }
 
+  // Horario de la tienda (hora de México) + 1h de margen antes/después: fuera de esto no hay
+  // nadie viendo el panel, así que no vale la pena seguir sondeando al servidor cada pocos
+  // segundos — eso es lo que no dejaba a Railway dormir el servicio nunca (costaba de más
+  // las 24 horas aunque la tienda solo atiende de 10am a 8pm). Las respuestas de WhatsApp a
+  // las clientas NO dependen de esto: llegan por webhook y el bot contesta aunque el panel
+  // esté cerrado o el servidor dormido (Railway lo despierta solo para esa petición).
+  window._dentroDeHorarioTienda = function () {
+    try {
+      const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date())
+      const o = {}; partes.forEach(p => { o[p.type] = p.value })
+      const HORARIO = { Mon: [10, 16], Tue: [10, 20], Wed: [10, 20], Thu: [10, 20], Fri: [10, 20], Sat: [10, 16] }  // domingo: cerrado
+      const r = HORARIO[o.weekday]
+      if (!r) return false
+      const ahora = parseInt(o.hour, 10) + parseInt(o.minute, 10) / 60
+      return ahora >= r[0] - 1 && ahora < r[1] + 1   // 1h de margen antes de abrir y después de cerrar
+    } catch (e) { return true }  // si falla el chequeo, mejor seguir sondeando que arriesgarse a perder un aviso
+  }
+
   // Interval global para notificaciones de WhatsApp
   if (window._conversacionesInterval) clearInterval(window._conversacionesInterval)
   const _pollChats = async () => {
     if (document.hidden) return  // pestaña oculta: sin sondeo (cada 8 s bajaba la lista de chats completa)
+    if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo, que el servidor pueda dormir
     // Guarda de "en vuelo": si la petición anterior sigue pendiente (red lenta),
     // NO disparar otra — sin esto se apilan requests hasta saturar el navegador.
     if (window._chatsPollEnVuelo) return
@@ -317,7 +336,10 @@ export function renderPanel() {
     } catch(e) {}
     finally { window._chatsPollEnVuelo = false }
   }
-  window._conversacionesInterval = setInterval(_pollChats, 3000)
+  // Antes cada 3 s: ese ritmo era para cuando este sondeo era la única forma de enterarse de un
+  // mensaje nuevo. Ahora es solo el respaldo del long-poll de abajo (que avisa al instante en
+  // cuanto llega algo), así que 20 s de por sí alcanza sin que se note ninguna demora.
+  window._conversacionesInterval = setInterval(_pollChats, 20000)
   // Al volver a la pestaña o a la app (por ejemplo, desde otra app en el celular) se actualiza al instante, sin esperar el siguiente ciclo
   if (!window._pollChatsVisibilidad) {
     window._pollChatsVisibilidad = true
@@ -334,6 +356,7 @@ export function renderPanel() {
       while (window._escuchaActiva) {
         if (!localStorage.getItem('erp_token')) { await dormir(3000); continue }          // sin sesión: no se escucha
         if (document.hidden) { await dormir(1500); continue }                              // pestaña oculta: no se escucha
+        if (!window._dentroDeHorarioTienda()) { await dormir(5 * 60 * 1000); continue }     // fuera de horario: no se deja la conexión abierta, que el servidor pueda dormir
         const t0 = Date.now()
         try {
           const r = await fetch(API + '/chatbot/chats/esperar?version=' + ver)
@@ -397,6 +420,7 @@ async function _pollPedidosPorEnviar() {
   window._pedidosPollEnVuelo = true
   try {
     if (document.hidden) return  // pestaña en segundo plano: no gastar red/servidor
+    if (!window._dentroDeHorarioTienda()) return  // fuera de horario: no gastar red/servidor
     const res = await fetch(API + '/pedidos/por-enviar-resumen')
     if (!res.ok) return
     const pedidos = await res.json()
@@ -507,6 +531,7 @@ function _setBadgeCarritos(count) {
 
 async function _pollSolicitudesCarritos() {
   if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo
   if (window._carritosPollEnVuelo) return
   window._carritosPollEnVuelo = true
   try {
@@ -548,6 +573,7 @@ let _ultimoConteoCorreo = null
 
 async function _pollCorreoNoLeido() {
   if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo
   if (window._empleadoActual && window._empleadoActual.rol !== 'admin') return  // módulo solo-admin: el servidor ya no responde a otros roles
   if (window._correoPollEnVuelo) return
   window._correoPollEnVuelo = true
@@ -590,6 +616,7 @@ let _ultimoConteoPreguntasML = null
 
 async function _pollPreguntasML() {
   if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo
   if (window._empleadoActual && window._empleadoActual.rol !== 'admin') return  // módulo solo-admin: el servidor ya no responde a otros roles
   if (window._preguntasMlPollEnVuelo) return
   window._preguntasMlPollEnVuelo = true
@@ -632,6 +659,7 @@ const _SHEIN_PEND_BADGE_KEY = 'zm_badge_pendientes_shein'
 
 async function _pollPendientesShein() {
   if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo
   if (window._empleadoActual && window._empleadoActual.rol !== 'admin') return  // módulo solo-admin: el servidor ya no responde a otros roles
   if (window._pendientesSheinPollEnVuelo) return
   window._pendientesSheinPollEnVuelo = true
@@ -669,6 +697,7 @@ const _WM_PEND_BADGE_KEY = 'zm_badge_pendientes_walmart'
 
 async function _pollPendientesWalmart() {
   if (document.hidden) return  // pestaña oculta: sin sondeo
+  if (!window._dentroDeHorarioTienda()) return  // fuera de horario: sin sondeo
   if (window._empleadoActual && window._empleadoActual.rol !== 'admin') return  // módulo solo-admin: el servidor ya no responde a otros roles
   if (window._pendientesWalmartPollEnVuelo) return
   window._pendientesWalmartPollEnVuelo = true
